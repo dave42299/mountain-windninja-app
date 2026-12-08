@@ -1,7 +1,11 @@
 import { useEffect, useRef, useCallback } from "react";
 import { Play, Pause, ChevronLeft, ChevronRight } from "lucide-react";
-import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+
+const utcFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC",
+});
 
 interface TimelineScrubberProps {
   timestepCount: number;
@@ -47,13 +51,13 @@ export default function TimelineScrubber({
   }, [isPlaying, stepForward]);
 
   const formattedTime = validTime
-    ? format(new Date(validTime), "MMM d, yyyy HH:mm 'UTC'")
+    ? `${utcFormatter.format(new Date(validTime))} UTC`
     : `Timestep ${currentTimestep + 1}`;
 
   const hasMultipleTimesteps = timestepCount > 1;
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border bg-background/90 px-3 py-2 shadow-md backdrop-blur-sm">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/90 px-3 py-2 shadow-md backdrop-blur-sm">
       {hasMultipleTimesteps && (
         <>
           <Button

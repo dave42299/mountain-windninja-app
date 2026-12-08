@@ -16,10 +16,10 @@ export default function AppLayout() {
       <header className="flex h-14 shrink-0 items-center border-b bg-background px-4">
         <Link to="/" className="flex items-center gap-2 font-semibold">
           <Wind className="h-5 w-5" />
-          <span className="hidden sm:inline">Mountain WindNinja</span>
+          <span className={import.meta.env.MODE === "demo" ? "" : "hidden sm:inline"}>Mountain WindNinja</span>
         </Link>
 
-        <nav className="ml-8 flex gap-1">
+        {import.meta.env.MODE !== "demo" && <nav className="ml-8 flex gap-1">
           {navLinks.map(({ to, label, icon: Icon }) => {
             const isActive =
               to === "/"
@@ -42,7 +42,7 @@ export default function AppLayout() {
               </Link>
             );
           })}
-        </nav>
+        </nav>}
 
         <div className="ml-auto flex items-center gap-1">
           <div id="nav-portal" className="flex items-center gap-1" />

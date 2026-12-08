@@ -5,7 +5,7 @@ import {
   type Viewer as CesiumViewer,
 } from "cesium";
 
-export const terrainProvider = createWorldTerrainAsync();
+export const terrainProvider = import.meta.env.MODE === "demo" ? undefined : createWorldTerrainAsync();
 
 export function enableTerrainDepthTest(viewer: CesiumViewer): void {
   viewer.scene.globe.depthTestAgainstTerrain = true;

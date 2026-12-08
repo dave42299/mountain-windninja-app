@@ -16,7 +16,7 @@ export default function NotFoundPage() {
         <Button variant="outline" onClick={() => navigate(-1)}>
           Go back
         </Button>
-        <Button onClick={() => navigate("/")}>Return to map</Button>
+        <Button onClick={() => navigate("/")}>{import.meta.env.MODE === "demo" ? "Open demo" : "Return to map"}</Button>
       </div>
     </div>
   );

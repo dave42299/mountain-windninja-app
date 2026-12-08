@@ -190,3 +190,6 @@ data/
 # ========== OS ==========
 .DS_Store
 Thumbs.db
+
+!frontend/demo/berthoud-pass/files/*.asc
+frontend/dist-demo/

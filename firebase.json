@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "mountainwindninja",
+    "public": "frontend/dist-demo",
+    "predeploy": ["npm --prefix frontend run build:demo"],
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      { "source": "/", "destination": "/index.html" },
+      { "source": "/forecasts/**", "destination": "/index.html" }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 import {
   Cartographic,
+  CustomHeightmapTerrainProvider,
+  sampleTerrain,
   sampleTerrainMostDetailed,
   type TerrainProvider,
 } from "cesium";
@@ -36,6 +38,15 @@ export function enqueueTerrainSample<T>(
   return run;
 }
 
+export function sampleTerrainPositions(provider: TerrainProvider, positions: Cartographic[]) {
+  // Custom heightmaps expose no availability tree. Level 13 samples the
+  // geographic tiles more finely than the packaged elevation raster.
+  if (import.meta.env.MODE === "demo" && provider instanceof CustomHeightmapTerrainProvider) {
+    return sampleTerrain(provider, 13, positions);
+  }
+  return sampleTerrainMostDetailed(provider, positions);
+}
+
 export async function sampleMostDetailedHeight(
   terrainProvider: TerrainProvider,
   longitude: number,
@@ -43,7 +54,7 @@ export async function sampleMostDetailedHeight(
 ): Promise<number | null> {
   for (let attempt = 1; attempt <= SINGLE_HEIGHT_ATTEMPTS; attempt += 1) {
     const height = await enqueueTerrainSample(async () => {
-      const [sampled] = await sampleTerrainMostDetailed(
+      const [sampled] = await sampleTerrainPositions(
         terrainProvider,
         [Cartographic.fromDegrees(longitude, latitude)],
       );

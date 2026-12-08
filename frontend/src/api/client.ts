@@ -34,6 +34,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export async function getDemoFile<T>(filename: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/demo/berthoud-pass/${filename}`, { signal });
+  return handleResponse<T>(response);
+}
+
 export async function get<T>(
   path: string,
   signal?: AbortSignal,

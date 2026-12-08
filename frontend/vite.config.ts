@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { cesiumEngine } from "vite-plugin-cesium-engine";
 import type { IncomingMessage } from "node:http";
 import path, { resolve } from "path";
-import { realpathSync } from "fs";
+import { existsSync, realpathSync } from "fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import {
   windVisualizationSettingsSchema,
@@ -23,7 +23,23 @@ const SNAPSHOT_DIRECTORY = resolve(
 const LAST_ORDINAL_FILE = resolve(SNAPSHOT_DIRECTORY, ".last-ordinal");
 const MAX_SNAPSHOT_BYTES = 64 * 1024;
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  if (mode === "demo") {
+    const demoFiles = ["forecast.json", "output.json", "files/provenance.json",
+      "wind-0.json", "wind-1.json", "wind-2.json",
+      "terrain/metadata.json", "terrain/height.i16", "terrain/relief.jpg"];
+    for (const filename of demoFiles) {
+      if (!existsSync(resolve(__dirname, "demo/berthoud-pass", filename))) {
+        throw new Error(`Missing demo file ${filename}. Restore the complete forecast and terrain bundle.`);
+      }
+    }
+    // The static demo only uses packaged assets and needs no VITE_* build credentials.
+    return { ...config, envPrefix: [] };
+  }
+  return config;
+});
+
+const config = {
   plugins: [
     react(),
     tailwindcss(),
@@ -41,11 +57,11 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: "http://localhost:8000",
-        rewrite: (path) => path.replace(/^\/api/, ""),
+        rewrite: (path: string) => path.replace(/^\/api/, ""),
       },
     },
   },
-});
+};
 
 function windSettingsSnapshotPlugin(): Plugin {
   let captureQueue = Promise.resolve();

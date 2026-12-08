@@ -9,7 +9,9 @@ import { Viewer, Entity, PointGraphics } from "resium";
 import {
   Cartesian3,
   Color,
+  HeadingPitchRange,
   HeightReference,
+  Matrix4,
   Math as CesiumMath,
   type Viewer as CesiumViewer,
 } from "cesium";
@@ -19,6 +21,8 @@ import {
   enableTerrainDepthTest,
   PIN_COLOR,
 } from "@/lib/cesium-utils";
+import { loadDemoMap, type DemoMapSources } from "@/lib/demo-terrain";
+import { Button } from "@/components/ui/button";
 import DomainOverlay from "@/components/DomainOverlay";
 import GlobeLoadGate from "@/components/GlobeLoadGate";
 import { watchGroundGeometry } from "@/lib/ground-geometry-retry";
@@ -38,12 +42,52 @@ interface CesiumDetailMapProps {
   onViewerReady?: (viewer: CesiumViewer | null) => void;
 }
 
-export default function CesiumDetailMap({
+export default function CesiumDetailMap(props: CesiumDetailMapProps) {
+  return import.meta.env.MODE === "demo" ? <DemoDetailMap {...props} /> : <DetailViewer {...props} />;
+}
+
+function DemoDetailMap(props: CesiumDetailMapProps) {
+  const [sources, setSources] = useState<DemoMapSources | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let mounted = true;
+    void loadDemoMap().then(
+      (loaded) => {
+        if (mounted) setSources(loaded);
+      },
+      () => {
+        if (mounted) setError(true);
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [attempt]);
+
+  if (sources) return <DetailViewer {...props} demoSources={sources} />;
+  return (
+    <div role="status" className="flex h-full flex-col items-center justify-center gap-2">
+      <p>{error ? "The Berthoud Pass terrain could not be loaded." : "Loading Berthoud Pass terrain…"}</p>
+      {error && (
+        <Button variant="outline" size="sm" onClick={() => {
+          setError(false);
+          setAttempt((current) => current + 1);
+        }}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function DetailViewer({
   latitude,
   longitude,
   sizeKm,
   onViewerReady,
-}: CesiumDetailMapProps) {
+  demoSources,
+}: CesiumDetailMapProps & { demoSources?: DemoMapSources }) {
   const viewerRef = useRef<CesiumViewer>(null);
   const [viewer, setViewer] = useState<CesiumViewer | null>(null);
   const [diagnosticViewer, setDiagnosticViewer] =
@@ -75,15 +119,21 @@ export default function CesiumDetailMap({
       }
 
       enableTerrainDepthTest(viewer);
-      viewer.camera.flyTo({
-        destination: Cartesian3.fromDegrees(longitude, latitude, 30_000),
-        orientation: {
-          heading: 0,
-          pitch: CesiumMath.toRadians(-90),
-          roll: 0,
-        },
-        duration: 0,
-      });
+      if (demoSources) {
+        viewer.scene.globe.cartographicLimitRectangle = demoSources.rectangle;
+        viewer.imageryLayers.addImageryProvider(demoSources.imagery);
+        resetDemoCamera(viewer, demoSources, latitude, longitude, sizeKm);
+      } else {
+        viewer.camera.flyTo({
+          destination: Cartesian3.fromDegrees(longitude, latitude, 30_000),
+          orientation: {
+            heading: 0,
+            pitch: CesiumMath.toRadians(-90),
+            roll: 0,
+          },
+          duration: 0,
+        });
+      }
 
       if (import.meta.env.DEV) {
         const camera = readCameraState(viewer);
@@ -95,7 +145,7 @@ export default function CesiumDetailMap({
       }
       onViewerReady?.(viewer);
     },
-    [latitude, longitude, onViewerReady],
+    [latitude, longitude, sizeKm, onViewerReady, demoSources],
   );
 
   useEffect(() => {
@@ -209,7 +259,8 @@ export default function CesiumDetailMap({
     <div className="relative h-full w-full">
       <Viewer
         ref={viewerRefCallback}
-        terrainProvider={terrainProvider}
+        terrainProvider={demoSources?.terrain ?? terrainProvider}
+        baseLayer={demoSources ? false : undefined}
         timeline={false}
         animation={false}
         homeButton={false}
@@ -235,9 +286,32 @@ export default function CesiumDetailMap({
 
         <DomainOverlay rectangle={domainRectangle} />
       </Viewer>
-      <GlobeLoadGate viewer={diagnosticViewer} />
+      {demoSources && viewer && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="absolute left-2 top-2 z-10"
+          onClick={() => resetDemoCamera(viewer, demoSources, latitude, longitude, sizeKm)}
+        >
+          Reset view
+        </Button>
+      )}
+      {!demoSources && <GlobeLoadGate viewer={diagnosticViewer} />}
     </div>
   );
+}
+
+function resetDemoCamera(
+  viewer: CesiumViewer,
+  sources: DemoMapSources,
+  latitude: number,
+  longitude: number,
+  sizeKm: number,
+) {
+  const target = Cartesian3.fromDegrees(longitude, latitude, sources.elevationAt(longitude, latitude));
+  const offset = new HeadingPitchRange(0, CesiumMath.toRadians(-58), sizeKm * 2200);
+  viewer.camera.lookAt(target, offset);
+  viewer.camera.lookAtTransform(Matrix4.IDENTITY);
 }
 
 function readCameraState(viewer: CesiumViewer): {

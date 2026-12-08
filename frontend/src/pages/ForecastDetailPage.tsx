@@ -60,6 +60,7 @@ type WindVizMode = "arrows" | "particles";
 export default function ForecastDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const isDemo = import.meta.env.MODE === "demo";
   const { data: forecast, isLoading, error } = useForecast(id);
 
   const [currentTimestep, setCurrentTimestep] = useState(0);
@@ -272,8 +273,8 @@ export default function ForecastDetailPage() {
         <p className="text-sm text-muted-foreground">
           This forecast doesn't exist or has been removed.
         </p>
-        <Button variant="outline" size="sm" onClick={() => navigate("/dashboard")}>
-          Go to dashboard
+        <Button variant="outline" size="sm" onClick={() => navigate(isDemo ? "/" : "/dashboard")}>
+          {isDemo ? "Open demo" : "Go to dashboard"}
         </Button>
       </div>
     );
@@ -297,7 +298,7 @@ export default function ForecastDetailPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl p-6">
-        <Button
+        {!isDemo && <Button
           variant="ghost"
           size="sm"
           className="mb-4 gap-1.5"
@@ -305,13 +306,18 @@ export default function ForecastDetailPage() {
         >
           <ArrowLeft className="h-4 w-4" />
           Back
-        </Button>
+        </Button>}
 
         <div className="flex items-center gap-3">
           <StatusBadge status={forecast.status} className="text-sm px-3 py-1" />
-          <h1 className="text-2xl font-bold">Forecast</h1>
+          <h1 className="text-2xl font-bold">{isDemo ? "Berthoud Pass forecast" : "Forecast"}</h1>
         </div>
 
+        {isDemo && (
+          <p className="mt-2 text-sm">
+            Precomputed WindNinja forecast · Starts {new Date(forecast.forecast_start).toISOString().slice(0, 16).replace("T", " ")} UTC
+          </p>
+        )}
         <p className="mt-1 font-mono text-sm text-muted-foreground">
           {forecast.center_latitude.toFixed(5)},{" "}
           {forecast.center_longitude.toFixed(5)}
@@ -391,7 +397,7 @@ export default function ForecastDetailPage() {
               </>
             </Profiler>
 
-            <div className="absolute bottom-3 left-3 z-10">
+            <div className="p-2 md:absolute md:bottom-3 md:left-3 md:z-10 md:p-0">
               {windData && (
                 <TimelineScrubber
                   timestepCount={windData.timestep_count}
@@ -404,7 +410,7 @@ export default function ForecastDetailPage() {
               )}
             </div>
 
-            <div className="absolute bottom-3 right-3 z-10 flex flex-col items-end gap-2">
+            <div className="flex flex-wrap items-center gap-2 p-2 md:absolute md:bottom-3 md:right-3 md:z-10 md:flex-col md:items-end md:p-0">
               {windData && (
                 <WindLegend
                   speedMinMps={windData.speed_min}

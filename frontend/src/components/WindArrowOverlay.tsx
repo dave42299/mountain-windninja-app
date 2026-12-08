@@ -4,7 +4,6 @@ import {
   Cartesian3,
   Material,
   PolylineCollection,
-  sampleTerrainMostDetailed,
   type TerrainProvider,
   type Viewer as CesiumViewer,
 } from "cesium";
@@ -17,6 +16,7 @@ import {
 } from "@/lib/wind-arrows";
 import {
   enqueueTerrainSample,
+  sampleTerrainPositions,
   terrainHeightsFor,
 } from "@/lib/terrain-sample";
 import type { ArrowVisualizationSettings } from "@/lib/wind-visualization-settings";
@@ -740,7 +740,7 @@ async function sampleTerrainHeights(
     attempts = attempt;
     const sampledPositions = await enqueueTerrainSample(() => {
       if (!shouldContinue()) return Promise.resolve(null);
-      return sampleTerrainMostDetailed(
+      return sampleTerrainPositions(
         terrainProvider,
         remaining.map((request) => request.position),
       );
