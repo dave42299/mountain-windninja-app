@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -14,7 +15,6 @@ from services.solver_runner import (
     cleanup_mesh_cache,
     execute_windninja,
 )
-
 
 # ---------------------------------------------------------------------------
 # execute_windninja -- happy path
@@ -98,22 +98,30 @@ class TestExecuteWindNinjaSuccess:
         assert container_name.startswith("windninja-")
         assert len(container_name) > len("windninja-")
 
-    @patch("services.solver_runner.subprocess.run")
-    def test_openfoam_bashrc_sourced(self, mock_run: MagicMock, tmp_path: Path) -> None:
-        """OpenFOAM bashrc must be sourced with error suppression (AGENTS.md gotcha #4)."""
-        mock_run.return_value = MagicMock(stdout="", stderr="", returncode=0)
-
-        execute_windninja(
-            container_config_path="/data/output/fid/config.cfg",
-            solver_image="test:latest",
-            host_data_dir=tmp_path,
-            timeout_seconds=300,
+    def test_image_selects_openfoam_environment(self, tmp_path: Path) -> None:
+        """Run the actual shell command with a stand-in OpenFOAM environment."""
+        bashrc = tmp_path / "foam setup"
+        bashrc.write_text('export FOAM_VERSION=11\nexport PATH="$TEST_BIN:$PATH"\n')
+        cli = tmp_path / "WindNinja_cli"
+        cli.write_text('#!/bin/bash\necho "$FOAM_VERSION:$#:$1"\n')
+        cli.chmod(0o755)
+        config = "/data/output/example with spaces.cfg"
+        with patch("services.solver_runner.subprocess.run") as mock_run:
+            execute_windninja(
+                container_config_path=config,
+                solver_image="test:latest",
+                host_data_dir=tmp_path,
+                timeout_seconds=300,
+            )
+        command = mock_run.call_args.args[0]
+        result = subprocess.run(
+            command[command.index("bash"):],
+            env={**os.environ, "MWN_OPENFOAM_BASHRC": str(bashrc), "TEST_BIN": str(tmp_path)},
+            capture_output=True,
+            text=True,
+            check=True,
         )
-
-        command = mock_run.call_args[0][0]
-        inner_script = command[-1]
-        assert "source /opt/openfoam9/etc/bashrc 2>/dev/null || true" in inner_script
-        assert "WindNinja_cli /data/output/fid/config.cfg" in inner_script
+        assert result.stdout.strip() == f"11:1:{config}"
 
 
 # ---------------------------------------------------------------------------

@@ -71,15 +71,15 @@ def execute_windninja(
     container_name = f"windninja-{uuid_mod.uuid4().hex[:12]}"
 
     inner_script = (
-        "source /opt/openfoam9/etc/bashrc 2>/dev/null || true && "
-        f"WindNinja_cli {container_config_path}"
+        'source "${MWN_OPENFOAM_BASHRC:-/opt/openfoam9/etc/bashrc}" 2>/dev/null || true; '
+        'exec WindNinja_cli "$1"'
     )
     command = [
         "docker", "run", "--rm",
         "--name", container_name,
         "-v", mount,
         solver_image,
-        "bash", "-lc", inner_script,
+        "bash", "-lc", inner_script, "windninja", container_config_path,
     ]
 
     logger.info(
