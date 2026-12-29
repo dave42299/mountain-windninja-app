@@ -17,14 +17,14 @@ and download the results without a developer machine.
 4. [x] Enable Docker and build `mountain-windninja:4.0.0` on the VM. Verify OpenFOAM 11, `fetch_dem`, and `gdalsrsinfo`.
 5. [x] Run one hour near Dillon Reservoir with cached local terrain and archived HRRR for May 21, 2026 at 12:00 UTC. Verify the local Cesium app renders arrows from the VM's 181 × 179 wind field. Remove the temporary SSH bridge.
 6. [x] Move the standalone build to `solver/Dockerfile` and make it the app's default image.
+7. [x] Stop and start `mwn-beta`. `/srv/mwn` remounted by UUID, Docker started automatically, and `mountain-windninja:4.0.0` still reported WindNinja 4.0.0 with OpenFOAM 11. The static IP stayed `35.255.59.130`.
 
 ## Current
 
-7. [ ] Verify `/srv/mwn`, Docker, and the solver image after a VM stop and start.
+8. [ ] Import the existing GCP resources into Terraform. Verify the plan proposes no changes.
 
 ## Remaining
 
-8. [ ] Import the existing GCP resources into Terraform. Verify the plan proposes no changes.
 9. [ ] Run PostgreSQL 16 on loopback with persistent data under `/srv/mwn`. Apply Alembic migrations.
 10. [ ] Deploy FastAPI with supervised startup, private configuration, health checks, and logs.
 11. [ ] Replace `BackgroundTasks` with one supervised worker that claims queued forecasts in PostgreSQL. Limit Docker access to the worker.
