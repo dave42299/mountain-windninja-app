@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # this is backend/data/. In Docker (WORKDIR /app), this is /app/data/.
     data_dir: Path = Path("./data")
 
-    solver_image: str = "mountain-windninja:local"
+    solver_image: str = "mountain-windninja:4.0.0"
     # LANDFIRE LCP downloads via WindNinja ``fetch_dem`` can take many minutes.
     terrain_lcp_subprocess_timeout_seconds: int = 3600
     solver_threads: int = 4

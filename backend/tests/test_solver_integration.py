@@ -1,7 +1,7 @@
 """Opt-in Docker integration test for the solver pipeline.
 
 Set ``RUN_SOLVER_INTEGRATION=1`` to run. Requires the WindNinja Docker image
-(``mountain-windninja:local``) to be built and available locally.
+(``mountain-windninja:4.0.0``) to be built and available locally.
 
 This test:
   1. Uses a real DEM tile (downloaded via py3dep if not cached).
@@ -27,17 +27,17 @@ from rasterio.crs import CRS
 from rasterio.transform import from_bounds
 
 from models.enums import SolverType
-from tests.conftest import utc
 from models.orm import ElevationTile
 from services.solver import SolverResult, run_solver_for_forecast
 from services.weather import ForcingTimestep, ForecastWeatherGrids
 from services.weather_models import HrrrCycle
+from tests.conftest import utc
 
 pytestmark = pytest.mark.integration
 
 _SKIP_REASON = (
     "Set RUN_SOLVER_INTEGRATION=1 to run Docker-based solver tests. "
-    "Requires mountain-windninja:local Docker image."
+    "Requires mountain-windninja:4.0.0 Docker image."
 )
 
 

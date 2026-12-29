@@ -51,13 +51,12 @@ def execute_windninja(
     Mounts ``host_data_dir`` read-write at ``/data``.  The config file and all
     paths it references must be under ``/data`` inside the container.
 
-    OpenFOAM's bashrc is sourced with error suppression per AGENTS.md gotcha #4
-    (unbound variables crash ``set -eu``).
+    The solver image supplies the OpenFOAM startup script.
 
     Args:
         container_config_path: Absolute path to the .cfg **inside** the
             container (e.g. ``/data/output/{fid}/windninja_*.cfg``).
-        solver_image: Docker image name (e.g. ``mountain-windninja:local``).
+        solver_image: Docker image name.
         host_data_dir: Resolved host path to the application data root.
         timeout_seconds: Per-invocation timeout.
 
@@ -71,7 +70,7 @@ def execute_windninja(
     container_name = f"windninja-{uuid_mod.uuid4().hex[:12]}"
 
     inner_script = (
-        'source "${MWN_OPENFOAM_BASHRC:-/opt/openfoam9/etc/bashrc}" 2>/dev/null || true; '
+        'source "${MWN_OPENFOAM_BASHRC:?Missing OpenFOAM setup path}" && '
         'exec WindNinja_cli "$1"'
     )
     command = [

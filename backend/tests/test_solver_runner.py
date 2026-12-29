@@ -30,7 +30,7 @@ class TestExecuteWindNinjaSuccess:
 
         result = execute_windninja(
             container_config_path="/data/output/fid/windninja_20260510_1200.cfg",
-            solver_image="mountain-windninja:local",
+            solver_image="mountain-windninja:4.0.0",
             host_data_dir=tmp_path,
             timeout_seconds=300,
         )
@@ -98,7 +98,8 @@ class TestExecuteWindNinjaSuccess:
         assert container_name.startswith("windninja-")
         assert len(container_name) > len("windninja-")
 
-    def test_image_selects_openfoam_environment(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("has_setup", [True, False])
+    def test_image_selects_openfoam_environment(self, tmp_path: Path, has_setup: bool) -> None:
         """Run the actual shell command with a stand-in OpenFOAM environment."""
         bashrc = tmp_path / "foam setup"
         bashrc.write_text('export FOAM_VERSION=11\nexport PATH="$TEST_BIN:$PATH"\n')
@@ -114,13 +115,21 @@ class TestExecuteWindNinjaSuccess:
                 timeout_seconds=300,
             )
         command = mock_run.call_args.args[0]
+        env = {**os.environ, "TEST_BIN": str(tmp_path)}
+        env.pop("MWN_OPENFOAM_BASHRC", None)
+        if has_setup:
+            env["MWN_OPENFOAM_BASHRC"] = str(bashrc)
         result = subprocess.run(
             command[command.index("bash"):],
-            env={**os.environ, "MWN_OPENFOAM_BASHRC": str(bashrc), "TEST_BIN": str(tmp_path)},
+            env=env,
             capture_output=True,
             text=True,
-            check=True,
         )
+        if not has_setup:
+            assert result.returncode != 0
+            assert "Missing OpenFOAM setup path" in result.stderr
+            return
+        result.check_returncode()
         assert result.stdout.strip() == f"11:1:{config}"
 
 

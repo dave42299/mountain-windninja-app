@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import MagicMock, patch
@@ -168,7 +167,7 @@ def test_ensure_land_cover_tile_writes_row(
         _LOOKUP,
         download=_LOOKUP,
         data_dir=tmp_path,
-        solver_image="mountain-windninja:local",
+        solver_image="mountain-windninja:4.0.0",
         subprocess_timeout_seconds=120,
     )
     db_session.commit()  # type: ignore[union-attr]

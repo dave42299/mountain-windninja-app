@@ -14,12 +14,9 @@ This app wraps the WindNinja diagnostic wind model in a web interface that:
 - Displays results on a 3D CesiumJS globe with terrain rendering
 - Visualizes wind fields as a 3D arrow vector field overlay (speed-colored, direction-aware) with adaptive density, plus an optional animated particle mode
 
-**Current status:** The local single-user proof of concept works from forecast
-submission through interactive 3D wind visualization. The app is not deployed,
-and job execution does not yet survive an API restart. Cloud deployment,
-storage, and durable solver orchestration are the next phase. See
-[docs/project-plan.md](docs/project-plan.md) for current status, known gaps, and
-milestone order.
+The local app renders forecasts, including a result produced by the solver on
+Google Compute Engine. The hosted app is still in progress. See the
+[project plan](docs/project-plan.md).
 
 ## Project Structure
 
@@ -110,7 +107,12 @@ The frontend proxies `/api/*` to the backend during development (see `frontend/v
 
 ### Full forecast pipeline (optional)
 
-Submitting forecasts that complete through terrain, weather, and solver stages requires the **mountain-windninja** solver Docker image (see [mountain_windninja](https://github.com/Austfi/mountain_windninja) or this repo's `solver/`). Without it, the UI still works for creating jobs and viewing status; runs may fail during terrain or solver steps depending on your environment.
+Full forecasts require the app's WindNinja 4.0.0 and OpenFOAM 11 image.
+Build it from the repository root:
+
+```bash
+docker build --platform linux/amd64 -t mountain-windninja:4.0.0 ./solver
+```
 
 ## Acknowledgments
 
