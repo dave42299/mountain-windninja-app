@@ -1,4 +1,4 @@
-"""Tests for api.routers.forecasts -- endpoint handlers and background worker."""
+"""Tests for api.routers.forecasts endpoint handlers and the forecast pipeline."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ class TestResolveLocation:
 
 
 # ---------------------------------------------------------------------------
-# _run_forecast_pipeline -- happy path
+# run_forecast_pipeline -- happy path
 # ---------------------------------------------------------------------------
 
 
@@ -94,9 +94,9 @@ def _call_pipeline(
     terrain_mock: MagicMock | None = None,
 ) -> None:
     """Invoke the pipeline with the injected session factory and settings."""
-    from api.routers.forecasts import _run_forecast_pipeline
+    from services.forecast_pipeline import run_forecast_pipeline
 
-    _run_forecast_pipeline(
+    run_forecast_pipeline(
         forecast_id,
         center_latitude=BERTHOUD_LAT,
         center_longitude=BERTHOUD_LON,
@@ -107,9 +107,9 @@ def _call_pipeline(
 
 
 class TestRunForecastPipelineHappyPath:
-    @patch("api.routers.forecasts.run_solver_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.run_solver_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
     def test_status_transitions_queued_to_completed(
         self,
         mock_terrain: MagicMock,
@@ -141,9 +141,9 @@ class TestRunForecastPipelineHappyPath:
         mock_weather.assert_called_once()
         mock_solver.assert_called_once()
 
-    @patch("api.routers.forecasts.run_solver_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.run_solver_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
     def test_passes_settings_to_services(
         self,
         mock_terrain: MagicMock,
@@ -178,12 +178,12 @@ class TestRunForecastPipelineHappyPath:
 
 
 # ---------------------------------------------------------------------------
-# _run_forecast_pipeline -- failure paths
+# run_forecast_pipeline -- failure paths
 # ---------------------------------------------------------------------------
 
 
 class TestRunForecastPipelineFailure:
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
     def test_terrain_dem_error_sets_failed_status(
         self,
         mock_terrain: MagicMock,
@@ -205,7 +205,7 @@ class TestRunForecastPipelineFailure:
         assert reloaded.status == ForecastStatus.failed
         assert "DEM download failed" in reloaded.error_message
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
     def test_terrain_lcp_error_sets_failed_status(
         self,
         mock_terrain: MagicMock,
@@ -227,8 +227,8 @@ class TestRunForecastPipelineFailure:
         assert reloaded.status == ForecastStatus.failed
         assert "LCP fetch timed out" in reloaded.error_message
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
     def test_weather_time_range_error_sets_failed_status(
         self,
         mock_weather: MagicMock,
@@ -255,8 +255,8 @@ class TestRunForecastPipelineFailure:
         assert "before archive start" in reloaded.error_message
         assert reloaded.completed_at is not None
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
     def test_weather_download_error_sets_failed_status(
         self,
         mock_weather: MagicMock,
@@ -282,9 +282,9 @@ class TestRunForecastPipelineFailure:
         assert reloaded.status == ForecastStatus.failed
         assert "S3 timeout" in reloaded.error_message
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
-    @patch("api.routers.forecasts.run_solver_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.run_solver_for_forecast")
     def test_solver_config_error_sets_failed_status(
         self,
         mock_solver: MagicMock,
@@ -312,9 +312,9 @@ class TestRunForecastPipelineFailure:
         assert reloaded.status == ForecastStatus.failed
         assert "bad config spec" in reloaded.error_message
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
-    @patch("api.routers.forecasts.prepare_weather_for_forecast")
-    @patch("api.routers.forecasts.run_solver_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.prepare_weather_for_forecast")
+    @patch("services.forecast_pipeline.run_solver_for_forecast")
     def test_solver_execution_error_sets_failed_status(
         self,
         mock_solver: MagicMock,
@@ -342,7 +342,7 @@ class TestRunForecastPipelineFailure:
         assert reloaded.status == ForecastStatus.failed
         assert "Docker crash after retries" in reloaded.error_message
 
-    @patch("api.routers.forecasts.ensure_tiles_for_forecast")
+    @patch("services.forecast_pipeline.ensure_tiles_for_forecast")
     def test_unexpected_error_sets_failed_with_internal_error(
         self,
         mock_terrain: MagicMock,
@@ -371,7 +371,7 @@ class TestRunForecastPipelineFailure:
 
 
 # ---------------------------------------------------------------------------
-# _update_status and _fail_forecast
+# update_forecast_status and fail_forecast
 # ---------------------------------------------------------------------------
 
 
@@ -379,40 +379,40 @@ class TestStatusHelpers:
     def test_update_status_sets_started_at_on_fetching_terrain(
         self, db_session: Session,
     ) -> None:
-        from api.routers.forecasts import _update_status
+        from services.forecast_pipeline import update_forecast_status
 
         elev, lcp = insert_tiles(db_session)
         forecast = insert_forecast(db_session, elev, lcp)
         db_session.commit()
 
         assert forecast.started_at is None
-        _update_status(db_session, forecast, ForecastStatus.fetching_terrain)
+        update_forecast_status(db_session, forecast, ForecastStatus.fetching_terrain)
         assert forecast.started_at is not None
         assert forecast.status == ForecastStatus.fetching_terrain
 
     def test_update_status_sets_completed_at_on_completed(
         self, db_session: Session,
     ) -> None:
-        from api.routers.forecasts import _update_status
+        from services.forecast_pipeline import update_forecast_status
 
         elev, lcp = insert_tiles(db_session)
         forecast = insert_forecast(db_session, elev, lcp)
         db_session.commit()
 
-        _update_status(db_session, forecast, ForecastStatus.completed)
+        update_forecast_status(db_session, forecast, ForecastStatus.completed)
         assert forecast.completed_at is not None
         assert forecast.status == ForecastStatus.completed
 
     def test_fail_forecast_records_error_message(
         self, db_session: Session,
     ) -> None:
-        from api.routers.forecasts import _fail_forecast
+        from services.forecast_pipeline import fail_forecast
 
         elev, lcp = insert_tiles(db_session)
         forecast = insert_forecast(db_session, elev, lcp)
         db_session.commit()
 
-        _fail_forecast(db_session, forecast, "download failed")
+        fail_forecast(db_session, forecast, "download failed")
         assert forecast.status == ForecastStatus.failed
         assert forecast.error_message == "download failed"
         assert forecast.completed_at is not None

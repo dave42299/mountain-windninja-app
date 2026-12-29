@@ -192,14 +192,14 @@ class TestEndToEndHappyPath:
                 "api.routers.forecasts._validate_conus_location",
             ),
             patch(
-                "api.routers.forecasts.ensure_tiles_for_forecast",
+                "services.forecast_pipeline.ensure_tiles_for_forecast",
                 return_value=terrain_result,
             ),
             patch(
-                "api.routers.forecasts.prepare_weather_for_forecast",
+                "services.forecast_pipeline.prepare_weather_for_forecast",
             ) as mock_weather,
             patch(
-                "api.routers.forecasts.run_solver_for_forecast",
+                "services.forecast_pipeline.run_solver_for_forecast",
                 side_effect=_solver_side_effect(test_settings),
             ),
         ):
@@ -270,11 +270,11 @@ class TestEndToEndWeatherFailure:
                 "api.routers.forecasts._validate_conus_location",
             ),
             patch(
-                "api.routers.forecasts.ensure_tiles_for_forecast",
+                "services.forecast_pipeline.ensure_tiles_for_forecast",
                 return_value=terrain_result,
             ),
             patch(
-                "api.routers.forecasts.prepare_weather_for_forecast",
+                "services.forecast_pipeline.prepare_weather_for_forecast",
                 side_effect=WeatherDownloadError("S3 bucket unreachable"),
             ),
         ):
@@ -319,12 +319,12 @@ class TestEndToEndPagination:
         with (
             patch("api.routers.forecasts._validate_conus_location"),
             patch(
-                "api.routers.forecasts.ensure_tiles_for_forecast",
+                "services.forecast_pipeline.ensure_tiles_for_forecast",
                 return_value=terrain_result,
             ),
-            patch("api.routers.forecasts.prepare_weather_for_forecast") as mock_weather,
+            patch("services.forecast_pipeline.prepare_weather_for_forecast") as mock_weather,
             patch(
-                "api.routers.forecasts.run_solver_for_forecast",
+                "services.forecast_pipeline.run_solver_for_forecast",
                 side_effect=_solver_side_effect(test_settings),
             ),
         ):

@@ -158,7 +158,7 @@ def insert_forecast(
 def make_non_closing_factory(session: Session):
     """Build a session factory whose sessions skip ``close()``.
 
-    ``_run_forecast_pipeline`` calls ``session.close()`` in its ``finally``
+    ``run_forecast_pipeline`` calls ``session.close()`` in its ``finally``
     block; disabling it lets the calling test keep the session alive for
     post-run assertions.
     """
