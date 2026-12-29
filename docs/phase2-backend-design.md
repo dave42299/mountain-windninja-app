@@ -412,7 +412,7 @@ The weather layer turns a forecast time window + DEM tile into per-timestep spee
 
 **GRIB processing pipeline.** For each timestep: Herbie downloads UGRD+VGRD at 10m above ground (byte-range S3 request, ~2-5 MB per timestep). rasterio reads the GRIB2, then ``rasterio.warp.reproject`` warps both bands from HRRR's native Lambert Conformal Conic to the DEM's UTM CRS at the padded extent. Numpy vectorized math converts U/V to speed/direction. The result is written as ESRI ASCII Grid with ``.prj`` sidecar.
 
-**Pipeline wiring.** ``POST /forecasts`` validates CONUS location synchronously (pure geometry, no I/O) and inserts the Forecast row with ``status=queued`` and null tile IDs. A separate worker claims that row and transitions status through ``fetching_terrain`` → ``fetching_weather`` → ``running_solver`` → ``completed``/``failed``, each status update committed independently.
+**Pipeline wiring.** ``POST /forecasts`` validates CONUS location synchronously (pure geometry, no I/O) and inserts the Forecast row with ``status=queued`` and null tile IDs. A separate worker picks up that row and moves status through ``fetching_terrain`` → ``fetching_weather`` → ``running_solver`` → ``completed``/``failed``, each status update committed independently.
 
 ### Status
 
@@ -457,14 +457,14 @@ The solver layer turns weather forcing grids + a DEM tile into WindNinja output 
 
 **Retry and cleanup.** Each timestep is retried up to ``solver_max_retries`` times (default: 2) with mesh cache cleanup between attempts. On exhausted retries, ``run_solver_for_forecast`` removes the output directory and mesh cache, then re-raises.
 
-**Pipeline wiring.** The worker claims a queued forecast and ``run_forecast_pipeline`` resolves terrain, then fetches weather, then calls ``run_solver_for_forecast``. Status transitions through ``fetching_terrain`` → ``fetching_weather`` → ``running_solver`` → ``completed``/``failed``. Settings and session factory are injected when the worker starts the pipeline.
+**Pipeline wiring.** The worker picks up a queued forecast and ``run_forecast_pipeline`` resolves terrain, then fetches weather, then calls ``run_solver_for_forecast``. Status transitions through ``fetching_terrain`` → ``fetching_weather`` → ``running_solver`` → ``completed``/``failed``. Settings and session factory are injected when the worker starts the pipeline.
 
 ### Status
 
 The solver service was complete at the end of Phase 2. Config generation,
 Docker execution, retry logic, mesh cache cleanup, and failure handling are
 implemented and covered by tests. The full forecast pipeline (terrain →
-weather → solver) is wired through a separate worker that claims queued jobs.
+weather → solver) is wired through a separate worker that picks up queued jobs.
 
 ## Import Conventions
 

@@ -82,7 +82,7 @@ This will:
 
 1. Start PostgreSQL in Docker and wait until it is healthy
 2. Run database migrations and start the API at http://localhost:8000
-3. Start the forecast worker, which claims queued jobs
+3. Start the forecast worker, which picks up queued jobs
 4. Install frontend dependencies if needed and start Vite at http://localhost:5173
 
 Press **Ctrl+C** to stop the frontend, worker, backend, and Postgres container.

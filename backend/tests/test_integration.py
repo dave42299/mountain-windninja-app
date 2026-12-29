@@ -1,7 +1,7 @@
 """Mocked end-to-end integration test.
 
 Exercises the full API surface with mocked external I/O:
-  POST /forecasts -> worker claims and runs pipeline -> GET /forecasts/{id}
+  POST /forecasts -> worker picks up the job and runs the pipeline -> GET /forecasts/{id}
   -> GET /forecasts/{id}/output -> GET /forecasts/{id}/output/{filename}
 
 External boundaries mocked:
@@ -222,11 +222,11 @@ class TestEndToEndHappyPath:
             forecast_id = forecast_data["id"]
             assert forecast_data["status"] == "queued"
 
-            claimed = run_next_forecast(
+            started = run_next_forecast(
                 settings=test_settings,
                 session_factory=session_factory,
             )
-            assert claimed is True
+            assert started is True
 
         # 2. Check status
         status_response = client.get(f"/forecasts/{forecast_id}")
@@ -295,11 +295,11 @@ class TestEndToEndWeatherFailure:
             forecast_id = create_response.json()["id"]
             assert create_response.json()["status"] == "queued"
 
-            claimed = run_next_forecast(
+            started = run_next_forecast(
                 settings=test_settings,
                 session_factory=session_factory,
             )
-            assert claimed is True
+            assert started is True
 
         # Status should be failed
         status_response = client.get(f"/forecasts/{forecast_id}")

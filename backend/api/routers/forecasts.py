@@ -2,7 +2,7 @@
 
 ``POST /forecasts`` validates the location synchronously (CONUS geometry
 check, no I/O) and inserts a ``queued`` Forecast row. A separate worker
-claims that row and runs terrain, weather, and solver work.
+picks up that row and runs terrain, weather, and solver work.
 """
 
 from __future__ import annotations
