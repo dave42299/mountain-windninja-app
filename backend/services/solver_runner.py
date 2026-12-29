@@ -71,7 +71,10 @@ def execute_windninja(
 
     inner_script = (
         'source "${MWN_OPENFOAM_BASHRC:?Missing OpenFOAM setup path}" && '
-        'exec WindNinja_cli "$1"'
+        'WindNinja_cli "$1"; '
+        "status=$?; "
+        f"chmod -R g+rwX {CONTAINER_DATA_ROOT}; "
+        "exit $status"
     )
     command = [
         "docker", "run", "--rm",
@@ -106,6 +109,7 @@ def execute_windninja(
         ) from exc
     except subprocess.TimeoutExpired as exc:
         _kill_container(container_name)
+        make_data_group_writable(host_data_dir, solver_image)
         raise SolverExecutionError(
             f"WindNinja solver timed out after {timeout_seconds} seconds. "
             f"Consider increasing solver_timeout_seconds or reducing domain size."
@@ -163,6 +167,34 @@ def cleanup_mesh_cache(
         )
 
     return removed
+
+
+def make_data_group_writable(host_data_dir: Path, solver_image: str) -> None:
+    """Let the worker rewrite Docker-created files after a killed container."""
+    mount = f"{host_data_dir.resolve()}:{CONTAINER_DATA_ROOT}"
+    try:
+        subprocess.run(
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-v",
+                mount,
+                solver_image,
+                "chmod",
+                "-R",
+                "g+rwX",
+                str(CONTAINER_DATA_ROOT),
+            ],
+            timeout=60,
+            capture_output=True,
+            text=True,
+        )
+    except Exception:
+        logger.warning(
+            "Could not make %s group-writable after a Docker timeout",
+            host_data_dir,
+        )
 
 
 def _kill_container(container_name: str) -> None:

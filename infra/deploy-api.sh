@@ -38,9 +38,10 @@ gcloud compute scp \
   --tunnel-through-iap \
   --quiet \
   "${repo_root}/infra/api/mwn-api.service" \
-  "${ssh_target}:${remote_stage}/infra/mwn-api.service"
+  "${repo_root}/infra/worker/mwn-worker.service" \
+  "${ssh_target}:${remote_stage}/infra/"
 
-echo "Installing packages, code, and the API service"
+echo "Installing packages, code, and the API and worker services"
 ssh_vm "sudo -n bash -s" <<'EOF'
 set -euo pipefail
 
@@ -53,6 +54,18 @@ fi
 if ! id mwn >/dev/null 2>&1; then
   useradd --system --home /opt/mwn --shell /usr/sbin/nologin mwn
 fi
+if ! id mwn-worker >/dev/null 2>&1; then
+  useradd --system --home /opt/mwn --shell /usr/sbin/nologin --gid mwn mwn-worker
+fi
+if systemctl is-active --quiet mwn-worker; then
+  systemctl stop mwn-worker
+fi
+install -d -o mwn-worker -g mwn -m 750 /var/lib/mwn-worker /var/lib/mwn-worker/cache
+usermod --home /var/lib/mwn-worker --gid mwn mwn-worker
+usermod --append --groups docker mwn-worker
+if id --name --groups mwn | grep -qw docker; then
+  gpasswd --delete mwn docker
+fi
 
 if ! mountpoint -q /srv/mwn; then
   echo "/srv/mwn is not mounted" >&2
@@ -62,13 +75,15 @@ fi
 install -d -m 755 /opt/mwn
 chown root:root /opt/mwn
 install -d -m 755 /opt/mwn/backend
-install -d -m 755 /srv/mwn/data
-install -d -o mwn -g mwn -m 755 \
+install -d -o mwn -g mwn -m 2775 \
+  /srv/mwn/data \
   /srv/mwn/data/elevation \
   /srv/mwn/data/land_cover \
   /srv/mwn/data/output \
   /srv/mwn/data/weather
-chown mwn:mwn /srv/mwn/data
+chown -R mwn:mwn /srv/mwn/data
+find /srv/mwn/data -type d -exec chmod 2775 {} +
+find /srv/mwn/data -type f -exec chmod 664 {} +
 
 rsync -a --delete /tmp/mwn-api-deploy/backend/ /opt/mwn/backend/
 chown -R root:root /opt/mwn/backend
@@ -95,14 +110,15 @@ cat > /etc/mwn/api.env <<ENV
 DATABASE_URL=postgresql+psycopg2://windninja:${password}@127.0.0.1:5432/windninja
 DATA_DIR=/srv/mwn/data
 SOLVER_IMAGE=mountain-windninja:4.0.0
-SOLVER_THREADS=4
+SOLVER_THREADS=2
 ENV
 chown root:root /etc/mwn/api.env
 chmod 600 /etc/mwn/api.env
 
 install -m 644 /tmp/mwn-api-deploy/infra/mwn-api.service /etc/systemd/system/mwn-api.service
+install -m 644 /tmp/mwn-api-deploy/infra/mwn-worker.service /etc/systemd/system/mwn-worker.service
 systemctl daemon-reload
-systemctl enable mwn-api
+systemctl enable mwn-api mwn-worker
 if ! systemctl restart mwn-api; then
   systemctl status mwn-api --no-pager || true
   journalctl -u mwn-api -n 50 --no-pager || true
@@ -124,8 +140,25 @@ done
 rm -rf /tmp/mwn-api-deploy /opt/mwn/.env /opt/mwn/alembic /opt/mwn/alembic.ini \
   /opt/mwn/config.py /opt/mwn/models /opt/mwn/requirements.txt /opt/mwn/__pycache__
 
+if ! systemctl restart mwn-worker; then
+  systemctl status mwn-worker --no-pager || true
+  journalctl -u mwn-worker -n 50 --no-pager || true
+  exit 1
+fi
+systemctl is-active --quiet mwn-worker
+
+if sudo -u mwn docker info >/dev/null 2>&1; then
+  echo "API user mwn can reach Docker" >&2
+  exit 1
+fi
+if ! sudo -u mwn-worker docker info >/dev/null 2>&1; then
+  echo "Worker user mwn-worker cannot reach Docker" >&2
+  exit 1
+fi
+
 health="$(curl -fsS http://127.0.0.1:8000/health)"
 echo "API health:"
 echo "$health"
 echo "$health" | grep -q '"status":"ok"'
+echo "Worker: $(systemctl is-active mwn-worker)"
 EOF

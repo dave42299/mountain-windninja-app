@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 from config import CONTAINER_DATA_ROOT
+from services.solver_runner import make_data_group_writable
 from services.terrain_geometry import Wgs84BoundingBox
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,10 @@ def _run_lcp_docker_pipeline(
     inner_script = (
         f"fetch_dem --bbox {download.north} {download.east} {download.south} {download.west} "
         f"--src lcp {shlex.quote(container_lcp)}"
-        f" && gdalsrsinfo -o wkt {shlex.quote(container_lcp)} > {shlex.quote(container_prj)}"
+        f" && gdalsrsinfo -o wkt {shlex.quote(container_lcp)} > {shlex.quote(container_prj)}; "
+        "status=$?; "
+        f"chmod -R g+rwX {CONTAINER_DATA_ROOT}; "
+        "exit $status"
     )
     command = [
         "docker",
@@ -72,6 +76,7 @@ def _run_lcp_docker_pipeline(
             "Docker CLI not found; install Docker and ensure `docker` is on PATH."
         ) from exc
     except subprocess.TimeoutExpired as exc:
+        make_data_group_writable(host_data_dir, solver_image)
         raise TerrainLcpError(
             f"Land cover download timed out after {subprocess_timeout_seconds} seconds."
         ) from exc

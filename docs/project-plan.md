@@ -214,9 +214,9 @@ Full design in the plan file. Backend + frontend implemented:
 
 ## 5. Known Gaps and Deferred Items
 
-- **Durable jobs:** Locally, the API queues forecasts and a worker claims them.
-  The VM does not run that worker yet. A job interrupted mid-pipeline is not
-  recovered after a worker restart.
+- **Durable jobs:** The API queues forecasts and a worker claims them, both
+  locally and on the VM. A job interrupted mid-pipeline is not recovered after
+  a worker restart.
 - **NBM weather model:** The backend enum includes NBM, but the weather service
   rejects non-HRRR requests and the frontend offers HRRR only. NBM needs a
   viable forcing archive and implementation before it can be exposed.
@@ -235,7 +235,8 @@ Full design in the plan file. Backend + frontend implemented:
 ### Phase 4: Cloud deployment and solver orchestration
 
 The GCP VM ran a real forecast and the local Cesium app rendered the result.
-PostgreSQL and FastAPI now run on the VM. The frontend still runs locally.
+PostgreSQL, FastAPI, and the forecast worker now run on the VM. The frontend
+still runs locally.
 Phase 4 ends when the private beta can run and display forecasts on one VM
 without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
 

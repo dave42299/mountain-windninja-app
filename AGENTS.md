@@ -16,9 +16,8 @@ The local single-user path is implemented:
 4. WindNinja runs in Docker for each timestep.
 5. The frontend polls status and renders the resulting wind field.
 
-The GCP VM has run the solver and now hosts PostgreSQL and FastAPI. Locally,
-the API queues forecasts and a separate worker runs them. The hosted UI and
-the VM worker are pending.
+The GCP VM hosts PostgreSQL, FastAPI, and the forecast worker. The hosted UI
+is pending.
 Use `docs/project-plan.md` for milestones and `docs/phase4-cloud-deployment.md`
 for deployment tasks and results. Phases 1 through 3 are dated design records.
 

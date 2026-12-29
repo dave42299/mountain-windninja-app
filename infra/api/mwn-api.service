@@ -7,6 +7,7 @@ After=mwn-postgres.service
 [Service]
 User=mwn
 Group=mwn
+UMask=0002
 Restart=always
 RestartSec=5
 TimeoutStartSec=120
