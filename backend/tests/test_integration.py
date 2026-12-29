@@ -1,7 +1,7 @@
 """Mocked end-to-end integration test.
 
 Exercises the full API surface with mocked external I/O:
-  POST /forecasts -> run pipeline -> GET /forecasts/{id}
+  POST /forecasts -> worker claims and runs pipeline -> GET /forecasts/{id}
   -> GET /forecasts/{id}/output -> GET /forecasts/{id}/output/{filename}
 
 External boundaries mocked:
@@ -27,6 +27,7 @@ from api.main import app
 from config import Settings
 from models.enums import ForecastStatus
 from models.orm import ElevationTile, LandCoverTile
+from services.forecast_worker import run_next_forecast
 from services.terrain import ForecastTerrainTiles
 from services.terrain_geometry import Wgs84BoundingBox
 from services.weather import ForcingTimestep, ForecastWeatherGrids
@@ -85,10 +86,7 @@ def client(session_factory, test_settings: Settings):
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_settings] = lambda: test_settings
 
-    with (
-        patch("api.routers.forecasts.get_session_factory", return_value=session_factory),
-        TestClient(app) as test_client,
-    ):
+    with TestClient(app) as test_client:
         yield test_client
 
     app.dependency_overrides.clear()
@@ -180,6 +178,7 @@ class TestEndToEndHappyPath:
         self,
         client: TestClient,
         db_session: Session,
+        session_factory,
         test_settings: Settings,
         _seed_tiles,
     ) -> None:
@@ -221,7 +220,13 @@ class TestEndToEndHappyPath:
             assert create_response.status_code == 201
             forecast_data = create_response.json()
             forecast_id = forecast_data["id"]
-            assert forecast_data["status"] == "queued" or forecast_data["status"] == "completed"
+            assert forecast_data["status"] == "queued"
+
+            claimed = run_next_forecast(
+                settings=test_settings,
+                session_factory=session_factory,
+            )
+            assert claimed is True
 
         # 2. Check status
         status_response = client.get(f"/forecasts/{forecast_id}")
@@ -257,6 +262,7 @@ class TestEndToEndWeatherFailure:
         self,
         client: TestClient,
         db_session: Session,
+        session_factory,
         test_settings: Settings,
         _seed_tiles,
     ) -> None:
@@ -287,6 +293,13 @@ class TestEndToEndWeatherFailure:
             })
             assert create_response.status_code == 201
             forecast_id = create_response.json()["id"]
+            assert create_response.json()["status"] == "queued"
+
+            claimed = run_next_forecast(
+                settings=test_settings,
+                session_factory=session_factory,
+            )
+            assert claimed is True
 
         # Status should be failed
         status_response = client.get(f"/forecasts/{forecast_id}")
@@ -306,32 +319,8 @@ class TestEndToEndWeatherFailure:
 class TestEndToEndPagination:
     """Verify paginated list_forecasts via HTTP."""
 
-    def test_paginated_list(
-        self,
-        client: TestClient,
-        db_session: Session,
-        test_settings: Settings,
-        _seed_tiles,
-    ) -> None:
-        elev, lcp = _seed_tiles
-        terrain_result = _make_terrain_mock(elev, lcp)
-
-        with (
-            patch("api.routers.forecasts._validate_conus_location"),
-            patch(
-                "services.forecast_pipeline.ensure_tiles_for_forecast",
-                return_value=terrain_result,
-            ),
-            patch("services.forecast_pipeline.prepare_weather_for_forecast") as mock_weather,
-            patch(
-                "services.forecast_pipeline.run_solver_for_forecast",
-                side_effect=_solver_side_effect(test_settings),
-            ),
-        ):
-            mock_weather.side_effect = lambda **kw: _make_weather_grids(
-                test_settings, kw["forecast_id"],
-            )
-
+    def test_paginated_list(self, client: TestClient) -> None:
+        with patch("api.routers.forecasts._validate_conus_location"):
             for _ in range(3):
                 resp = client.post("/forecasts/", json={
                     "latitude": BERTHOUD_LAT,
@@ -341,6 +330,7 @@ class TestEndToEndPagination:
                     "duration_hours": 1,
                 })
                 assert resp.status_code == 201
+                assert resp.json()["status"] == "queued"
 
         response = client.get("/forecasts/?limit=2&offset=0")
         assert response.status_code == 200

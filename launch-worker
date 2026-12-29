@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BACKEND_DIR="$SCRIPT_DIR/backend"
+
+cd "$BACKEND_DIR"
+
+# Activate venv if it exists
+if [ -d ".venv" ]; then
+  source .venv/bin/activate
+fi
+
+# Ensure .env exists (copy from example if not)
+if [ ! -f ".env" ] && [ -f "../.env.example" ]; then
+  cp "../.env.example" ".env"
+  echo "[launch-worker] Created .env from .env.example"
+fi
+
+echo "[launch-worker] Starting forecast worker..."
+exec python -m services.forecast_worker

@@ -45,7 +45,7 @@ The [CLI workflow](https://github.com/Austfi/mountain_windninja) is a read-only 
 ### Infrastructure (local dev)
 
 - `docker-compose.yml` runs PostgreSQL only
-- `launch` / `launch-server` / `launch-client` scripts orchestrate local dev
+- `launch` / `launch-server` / `launch-worker` / `launch-client` scripts orchestrate local dev
 - Frontend proxies `/api/*` to `http://localhost:8000` via Vite config
 - Cesium Ion token stored in `frontend/.env` (gitignored), placeholder in `.env.example`
 
@@ -85,8 +85,9 @@ mountain-windninja-app/
 ├── infra/                   # Terraform, systemd units, and the API deploy script for the GCP VM
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
-├── launch                   # Start Postgres + backend + frontend
+├── launch                   # Start Postgres + backend + worker + frontend
 ├── launch-server            # Migrations + uvicorn
+├── launch-worker            # Claim queued forecasts and run the pipeline
 ├── launch-client            # npm install + vite dev
 ├── .env.example
 └── README.md
@@ -119,13 +120,13 @@ Full design in `docs/phase2-backend-design.md`. Implemented:
 | `GET` | `/forecast-areas/` | List saved areas |
 | `GET` | `/forecast-areas/{id}` | Get one area |
 | `DELETE` | `/forecast-areas/{id}` | Delete area (forecasts keep via SET NULL) |
-| `POST` | `/forecasts/` | Create forecast, kicks off background pipeline |
+| `POST` | `/forecasts/` | Create forecast and leave it queued for the worker |
 | `GET` | `/forecasts/` | Paginated list with status/area filters |
 | `GET` | `/forecasts/{id}` | Single forecast (polling target) |
 | `GET` | `/forecasts/{id}/output` | File listing when completed (409 otherwise) |
 | `GET` | `/forecasts/{id}/output/{filename}` | Download one output file |
 
-**Background pipeline** (triggered by `POST /forecasts/`):
+**Worker pipeline** (claimed from queued forecasts):
 
 `queued` → `fetching_terrain` → `fetching_weather` → `running_solver` → `completed` | `failed`
 
@@ -213,8 +214,9 @@ Full design in the plan file. Backend + frontend implemented:
 
 ## 5. Known Gaps and Deferred Items
 
-- **Durable jobs:** Forecasts use FastAPI `BackgroundTasks`. An API restart
-  loses active work.
+- **Durable jobs:** Locally, the API queues forecasts and a worker claims them.
+  The VM does not run that worker yet. A job interrupted mid-pipeline is not
+  recovered after a worker restart.
 - **NBM weather model:** The backend enum includes NBM, but the weather service
   rejects non-HRRR requests and the frontend offers HRRR only. NBM needs a
   viable forcing archive and implementation before it can be exposed.

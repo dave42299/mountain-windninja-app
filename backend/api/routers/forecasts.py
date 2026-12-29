@@ -1,12 +1,8 @@
 """Forecast HTTP routes.
 
 ``POST /forecasts`` validates the location synchronously (CONUS geometry
-check, no I/O), inserts a ``queued`` Forecast row, and launches a background
-task that resolves terrain, fetches weather, and runs the WindNinja solver.
-
-The background task uses its own fresh session (from the injected session
-factory) so status updates are committed independently of the request
-session lifecycle.
+check, no I/O) and inserts a ``queued`` Forecast row. A separate worker
+claims that row and runs terrain, weather, and solver work.
 """
 
 from __future__ import annotations
@@ -14,12 +10,12 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api.deps import get_db, get_session_factory, get_settings
+from api.deps import get_db, get_settings
 from config import Settings
 from models.enums import ForecastStatus
 from models.orm import Forecast, ForecastArea
@@ -31,7 +27,6 @@ from models.schemas import (
     PaginatedForecastResponse,
     WindFieldResponse,
 )
-from services.forecast_pipeline import run_forecast_pipeline
 from services.terrain import TerrainOutsideUsError
 from services.terrain_geometry import (
     pad_bbox_fraction,
@@ -112,15 +107,12 @@ def _resolve_output_dir(forecast_id: uuid.UUID, settings: Settings) -> Path:
 @router.post("/", response_model=ForecastResponse, status_code=201)
 def create_forecast(
     body: ForecastCreate,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    settings: Settings = Depends(get_settings),
 ) -> Forecast:
     """Submit a new wind forecast.
 
-    Validates the location synchronously (fast geometry check, no I/O),
-    then hands terrain resolution, weather fetching, and solver execution
-    to a background task.  Returns 201 immediately with ``status=queued``.
+    Validates the location synchronously (fast geometry check, no I/O)
+    and inserts a queued row. Returns 201 immediately with ``status=queued``.
     """
     center_latitude, center_longitude, size_km, forecast_area_id = (
         _resolve_location(body, db)
@@ -143,16 +135,6 @@ def create_forecast(
     db.add(forecast)
     db.commit()
     db.refresh(forecast)
-
-    background_tasks.add_task(
-        run_forecast_pipeline,
-        forecast_id=forecast.id,
-        center_latitude=center_latitude,
-        center_longitude=center_longitude,
-        size_km=size_km,
-        settings=settings,
-        session_factory=get_session_factory(),
-    )
 
     return forecast
 

@@ -31,8 +31,9 @@ mountain-windninja-app/
 ├── solver/               # WindNinja Docker wrapper
 ├── docs/                 # Design reports and project goals
 ├── docker-compose.yml    # PostgreSQL only (backend runs natively)
-├── launch                # Start Postgres + backend + frontend
+├── launch                # Start Postgres + backend + worker + frontend
 ├── launch-server         # Start backend only
+├── launch-worker         # Start forecast worker only
 └── launch-client         # Start frontend only
 ```
 
@@ -81,18 +82,22 @@ This will:
 
 1. Start PostgreSQL in Docker and wait until it is healthy
 2. Run database migrations and start the API at http://localhost:8000
-3. Install frontend dependencies if needed and start Vite at http://localhost:5173
+3. Start the forecast worker, which claims queued jobs
+4. Install frontend dependencies if needed and start Vite at http://localhost:5173
 
-Press **Ctrl+C** to stop the frontend, backend, and Postgres container.
+Press **Ctrl+C** to stop the frontend, worker, backend, and Postgres container.
 
 ### Start services individually
 
 ```bash
-# Terminal 1 — API + migrations (requires Postgres running)
+# Terminal 1: API + migrations (requires Postgres running)
 docker compose up -d
 ./launch-server
 
-# Terminal 2 — frontend
+# Terminal 2: forecast worker
+./launch-worker
+
+# Terminal 3: frontend
 ./launch-client
 ```
 

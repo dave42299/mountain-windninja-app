@@ -16,7 +16,9 @@ The local single-user path is implemented:
 4. WindNinja runs in Docker for each timestep.
 5. The frontend polls status and renders the resulting wind field.
 
-The GCP VM has run the solver and now hosts PostgreSQL and FastAPI. The hosted UI and durable worker are pending.
+The GCP VM has run the solver and now hosts PostgreSQL and FastAPI. Locally,
+the API queues forecasts and a separate worker runs them. The hosted UI and
+the VM worker are pending.
 Use `docs/project-plan.md` for milestones and `docs/phase4-cloud-deployment.md`
 for deployment tasks and results. Phases 1 through 3 are dated design records.
 
@@ -45,8 +47,9 @@ for deployment tasks and results. Phases 1 through 3 are dated design records.
   Local Apple Silicon runs it through emulation.
 - Real terrain tests need network access. Real solver tests need Docker and the
   WindNinja image. Both are opt-in.
-- FastAPI `BackgroundTasks` is temporary. It does not survive process restarts
-  and must not be described as durable execution.
+- The API only queues forecasts. A separate worker claims queued rows and runs
+  the pipeline. Interrupted in-progress jobs are not yet recovered after a
+  worker restart.
 
 The sibling `mountain_windninja` repository is read-only reference material.
 Keep all app, deployment, and solver changes in `mountain-windninja-app`.
