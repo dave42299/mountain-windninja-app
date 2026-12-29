@@ -72,6 +72,11 @@ if ! mountpoint -q /srv/mwn; then
   exit 1
 fi
 
+leftover_containers="$(docker ps -q --filter ancestor=mountain-windninja:4.0.0 || true)"
+if [ -n "$leftover_containers" ]; then
+  docker kill $leftover_containers
+fi
+
 install -d -m 755 /opt/mwn
 chown root:root /opt/mwn
 install -d -m 755 /opt/mwn/backend
@@ -114,6 +119,14 @@ SOLVER_THREADS=2
 ENV
 chown root:root /etc/mwn/api.env
 chmod 600 /etc/mwn/api.env
+
+set -a
+. /etc/mwn/api.env
+set +a
+(
+  cd /opt/mwn/backend
+  /opt/mwn/venv/bin/alembic upgrade head
+)
 
 install -m 644 /tmp/mwn-api-deploy/infra/mwn-api.service /etc/systemd/system/mwn-api.service
 install -m 644 /tmp/mwn-api-deploy/infra/mwn-worker.service /etc/systemd/system/mwn-worker.service

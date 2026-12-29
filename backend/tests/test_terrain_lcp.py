@@ -40,11 +40,13 @@ def test_run_lcp_docker_pipeline_builds_expected_command(tmp_path: Path) -> None
         )
     mock_run.assert_called_once()
     argv = mock_run.call_args[0][0]
-    assert argv[:4] == ["docker", "run", "--rm", "-v"]
-    assert argv[4] == f"{root.resolve()}:/data"
-    assert argv[5] == "testimg"
-    assert argv[6:8] == ["bash", "-lc"]
-    inner = argv[8]
+    assert argv[:4] == ["docker", "run", "--rm", "--name"]
+    assert argv[4].startswith("landcover-")
+    assert argv[5] == "-v"
+    assert argv[6] == f"{root.resolve()}:/data"
+    assert argv[7] == "testimg"
+    assert argv[8:10] == ["bash", "-lc"]
+    inner = argv[10]
     assert "fetch_dem --bbox 40.0 -105.0 39.5 -105.6 --src lcp" in inner
     assert "gdalsrsinfo -o wkt" in inner
 

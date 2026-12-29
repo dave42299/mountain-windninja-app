@@ -87,7 +87,7 @@ mountain-windninja-app/
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + worker + frontend
 ├── launch-server            # Migrations + uvicorn
-├── launch-worker            # Claim queued forecasts and run the pipeline
+├── launch-worker            # Pick up queued forecasts and run the pipeline
 ├── launch-client            # npm install + vite dev
 ├── .env.example
 └── README.md
@@ -126,7 +126,7 @@ Full design in `docs/phase2-backend-design.md`. Implemented:
 | `GET` | `/forecasts/{id}/output` | File listing when completed (409 otherwise) |
 | `GET` | `/forecasts/{id}/output/{filename}` | Download one output file |
 
-**Worker pipeline** (claimed from queued forecasts):
+**Worker pipeline** (started from queued forecasts):
 
 `queued` → `fetching_terrain` → `fetching_weather` → `running_solver` → `completed` | `failed`
 
@@ -214,9 +214,10 @@ Full design in the plan file. Backend + frontend implemented:
 
 ## 5. Known Gaps and Deferred Items
 
-- **Durable jobs:** The API queues forecasts and a worker claims them, both
-  locally and on the VM. A job interrupted mid-pipeline is not recovered after
-  a worker restart.
+- **Durable jobs:** The worker cleans leftover work from an interrupted forecast
+  and retries that same forecast from the start. A genuine pipeline failure
+  stays failed. A forecast interrupted more than three times is failed. Phase 4
+  Task 12 still needs the VM restart checks.
 - **NBM weather model:** The backend enum includes NBM, but the weather service
   rejects non-HRRR requests and the frontend offers HRRR only. NBM needs a
   viable forcing archive and implementation before it can be exposed.

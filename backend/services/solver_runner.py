@@ -109,7 +109,7 @@ def execute_windninja(
         ) from exc
     except subprocess.TimeoutExpired as exc:
         _kill_container(container_name)
-        make_data_group_writable(host_data_dir, solver_image)
+        make_docker_files_writable(host_data_dir, solver_image)
         raise SolverExecutionError(
             f"WindNinja solver timed out after {timeout_seconds} seconds. "
             f"Consider increasing solver_timeout_seconds or reducing domain size."
@@ -169,8 +169,8 @@ def cleanup_mesh_cache(
     return removed
 
 
-def make_data_group_writable(host_data_dir: Path, solver_image: str) -> None:
-    """Let the worker rewrite Docker-created files after a killed container."""
+def make_docker_files_writable(host_data_dir: Path, solver_image: str) -> None:
+    """Let the worker edit files Docker created as root after a killed container."""
     mount = f"{host_data_dir.resolve()}:{CONTAINER_DATA_ROOT}"
     try:
         subprocess.run(
@@ -192,7 +192,7 @@ def make_data_group_writable(host_data_dir: Path, solver_image: str) -> None:
         )
     except Exception:
         logger.warning(
-            "Could not make %s group-writable after a Docker timeout",
+            "Could not make Docker files under %s writable after a timeout",
             host_data_dir,
         )
 

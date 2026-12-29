@@ -17,5 +17,8 @@ if [ ! -f ".env" ] && [ -f "../.env.example" ]; then
   echo "[launch-worker] Created .env from .env.example"
 fi
 
+echo "[launch-worker] Running database migrations..."
+alembic upgrade head
+
 echo "[launch-worker] Starting forecast worker..."
 exec python -m services.forecast_worker

@@ -26,6 +26,7 @@ ExecStartPre=/usr/bin/test -x /opt/mwn/venv/bin/python
 ExecStartPre=/bin/bash -c "for i in $(seq 1 30); do (echo >/dev/tcp/127.0.0.1/5432) >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1"
 ExecStartPre=/bin/bash -c "/usr/bin/docker info >/dev/null"
 ExecStartPre=/bin/bash -c "/usr/bin/docker image inspect mountain-windninja:4.0.0 >/dev/null"
+ExecStartPre=/opt/mwn/venv/bin/alembic upgrade head
 ExecStart=/opt/mwn/venv/bin/python -m services.forecast_worker
 
 [Install]

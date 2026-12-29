@@ -11,10 +11,11 @@ from __future__ import annotations
 import logging
 import shlex
 import subprocess
+import uuid
 from pathlib import Path
 
 from config import CONTAINER_DATA_ROOT
-from services.solver_runner import make_data_group_writable
+from services.solver_runner import make_docker_files_writable
 from services.terrain_geometry import Wgs84BoundingBox
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,7 @@ def _run_lcp_docker_pipeline(
     """
     root = host_data_dir.resolve()
     mount = f"{root}:{CONTAINER_DATA_ROOT}"
+    container_name = f"landcover-{uuid.uuid4().hex[:12]}"
     container_lcp = (CONTAINER_DATA_ROOT / relative_lcp).as_posix()
     container_prj = (CONTAINER_DATA_ROOT / relative_lcp).with_suffix(".prj").as_posix()
 
@@ -55,6 +57,8 @@ def _run_lcp_docker_pipeline(
         "docker",
         "run",
         "--rm",
+        "--name",
+        container_name,
         "-v",
         mount,
         solver_image,
@@ -76,7 +80,8 @@ def _run_lcp_docker_pipeline(
             "Docker CLI not found; install Docker and ensure `docker` is on PATH."
         ) from exc
     except subprocess.TimeoutExpired as exc:
-        make_data_group_writable(host_data_dir, solver_image)
+        _kill_container(container_name)
+        make_docker_files_writable(host_data_dir, solver_image)
         raise TerrainLcpError(
             f"Land cover download timed out after {subprocess_timeout_seconds} seconds."
         ) from exc
@@ -132,3 +137,20 @@ def download_land_cover_raster(
         raise TerrainLcpError(f"Expected .prj sidecar was not created: {absolute_prj}")
 
     logger.info("LCP written: path=%s (with .prj sidecar)", absolute_lcp)
+
+
+def _kill_container(container_name: str) -> None:
+    """Best-effort kill of a Docker container after a timeout."""
+    try:
+        subprocess.run(
+            ["docker", "kill", container_name],
+            timeout=30,
+            capture_output=True,
+            text=True,
+        )
+        logger.info("Killed timed-out container: %s", container_name)
+    except Exception:
+        logger.warning(
+            "Failed to kill container %s (may have already exited)",
+            container_name,
+        )

@@ -46,9 +46,11 @@ for deployment tasks and results. Phases 1 through 3 are dated design records.
   Local Apple Silicon runs it through emulation.
 - Real terrain tests need network access. Real solver tests need Docker and the
   WindNinja image. Both are opt-in.
-- The API only queues forecasts. A separate worker claims queued rows and runs
-  the pipeline. Interrupted in-progress jobs are not yet recovered after a
-  worker restart.
+- The API only queues forecasts. A separate worker picks up queued rows and runs
+  the pipeline. If the worker restarts while a forecast is running, leftover
+  work from that run is cleaned up and the same forecast is retried from the
+  start. A forecast that fails for a real pipeline error stays failed. A
+  forecast that is interrupted more than three times is failed.
 
 The sibling `mountain_windninja` repository is read-only reference material.
 Keep all app, deployment, and solver changes in `mountain-windninja-app`.
