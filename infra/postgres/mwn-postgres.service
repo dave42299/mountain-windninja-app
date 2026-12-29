@@ -1,0 +1,19 @@
+[Unit]
+Description=Mountain WindNinja PostgreSQL 16
+Requires=docker.service
+RequiresMountsFor=/srv/mwn
+After=docker.service
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=120
+ExecStartPre=-/usr/bin/docker rm -f mwn-postgres
+ExecStartPre=/usr/bin/test -f /etc/mwn/postgres.env
+ExecStartPre=/usr/bin/mountpoint -q /srv/mwn
+ExecStartPre=/usr/bin/test -d /srv/mwn/postgres
+ExecStart=/usr/bin/docker run --name mwn-postgres --publish 127.0.0.1:5432:5432 --env-file /etc/mwn/postgres.env --volume /srv/mwn/postgres:/var/lib/postgresql/data postgres:16
+ExecStop=/usr/bin/docker stop mwn-postgres
+
+[Install]
+WantedBy=multi-user.target

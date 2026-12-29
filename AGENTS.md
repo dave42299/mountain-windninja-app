@@ -16,7 +16,7 @@ The local single-user path is implemented:
 4. WindNinja runs in Docker for each timestep.
 5. The frontend polls status and renders the resulting wind field.
 
-The GCP VM has run the solver. The hosted app and durable worker are pending.
+The GCP VM has run the solver and now hosts PostgreSQL. The hosted app and durable worker are pending.
 Use `docs/project-plan.md` for milestones and `docs/phase4-cloud-deployment.md`
 for deployment tasks and results. Phases 1 through 3 are dated design records.
 

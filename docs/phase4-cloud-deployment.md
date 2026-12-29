@@ -2,7 +2,7 @@
 
 **Updated:** December 29, 2026
 
-**Status:** In progress. The VM ran the solver. The API, database, and UI still run locally.
+**Status:** In progress. The VM ran the solver and now hosts PostgreSQL. The API and UI still run locally.
 
 ## Objective
 
@@ -19,14 +19,14 @@ and download the results without a developer machine.
 6. [x] Move the standalone build to `solver/Dockerfile` and make it the app's default image.
 7. [x] Stop and start `mwn-beta`. `/srv/mwn` remounted by UUID, Docker started automatically, and `mountain-windninja:4.0.0` still reported WindNinja 4.0.0 with OpenFOAM 11. The static IP stayed `35.255.59.130`.
 8. [x] Import the existing network, subnet, IAP SSH firewall, static IP, data disk, and VM into Terraform. `terraform plan` reported no changes. The VM stayed running at `35.255.59.130`.
+9. [x] Run PostgreSQL 16 on loopback with persistent data under `/srv/mwn`. Apply Alembic migrations. The `mwn-postgres` service listens on `127.0.0.1:5432`. Public port 5432 stayed closed. Alembic reached `a1b2c3d4e5f6`. After a service restart, the four app tables and the nullable `forecasts.elevation_tile_id` column were still present.
 
 ## Current
 
-9. [ ] Run PostgreSQL 16 on loopback with persistent data under `/srv/mwn`. Apply Alembic migrations.
+10. [ ] Deploy FastAPI with supervised startup, private configuration, health checks, and logs.
 
 ## Remaining
 
-10. [ ] Deploy FastAPI with supervised startup, private configuration, health checks, and logs.
 11. [ ] Replace `BackgroundTasks` with one supervised worker that claims queued forecasts in PostgreSQL. Limit Docker access to the worker.
 12. [ ] Verify queued jobs survive restarts and interrupted jobs fail clearly and can be resubmitted.
 13. [ ] Run a forecast entirely on the VM with empty caches. Verify DEM, LANDFIRE, HRRR, solver output, and the wind-field API.
@@ -41,4 +41,5 @@ and download the results without a developer machine.
 - Terraform state is local and gitignored. The VM label `goog-ops-agent-policy` is left unmanaged.
 - The VM can boot without `/srv/mwn` because the mount uses `nofail`. Require the mounted disk before starting PostgreSQL, the API, or the worker.
 - Both `fetch_dem` and WindNinja expect the same host `DATA_DIR` mounted at `/data`. Keep PostgreSQL outside that directory.
+- PostgreSQL credentials live in `/etc/mwn/postgres.env` on the VM. That file must set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. The systemd unit is `infra/postgres/mwn-postgres.service`.
 - The OpenFOAM package URL redirected to HTTP. The solver build uses an HTTPS mirror and checks the package against the signed index.

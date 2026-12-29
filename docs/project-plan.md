@@ -25,7 +25,7 @@ The [CLI workflow](https://github.com/Austfi/mountain_windninja) is a read-only 
 
 - **Framework:** FastAPI + Uvicorn
 - **ORM / migrations:** SQLAlchemy 2.x + Alembic
-- **Database:** PostgreSQL 16 (Docker in dev)
+- **Database:** PostgreSQL 16 (Docker locally, systemd on the VM)
 - **Settings:** pydantic-settings (`.env`)
 - **Terrain:** py3dep (DEM), WindNinja `fetch_dem` in Docker (LCP)
 - **Weather:** Herbie for HRRR GRIB2 download from AWS S3; xarray + rasterio for grid conversion
@@ -82,7 +82,7 @@ mountain-windninja-app/
 │       ├── lib/             # cesium.ts (Ion init), cesium-utils.ts (shared), wind-arrows.ts (arrow geometry), utils.ts (cn)
 │       └── types/           # map.ts (SelectedLocation, SavedLocationMarker)
 ├── solver/                  # Standalone solver image
-├── infra/                   # Terraform for the existing GCP VM
+├── infra/                   # Terraform and the PostgreSQL systemd unit for the GCP VM
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + frontend
@@ -233,9 +233,9 @@ Full design in the plan file. Backend + frontend implemented:
 ### Phase 4: Cloud deployment and solver orchestration
 
 The GCP VM ran a real forecast and the local Cesium app rendered the result.
-The API, database, and frontend still run locally. Phase 4 ends when the
-private beta can run and display forecasts on one VM without a developer
-machine. See the [deployment tracker](phase4-cloud-deployment.md).
+PostgreSQL now runs on the VM. The API and frontend still run locally. Phase 4
+ends when the private beta can run and display forecasts on one VM without a
+developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 
