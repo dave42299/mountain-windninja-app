@@ -30,7 +30,7 @@ for deployment tasks and results. Phases 1 through 3 are dated design records.
 - `frontend/src/hooks/` owns server-state queries and polling.
 - `frontend/src/components/` and `frontend/src/pages/` own the UI and Cesium
   resource lifecycles.
-- `infra/` will own cloud infrastructure.
+- `infra/` owns cloud infrastructure.
 - `backend/data/` contains gitignored runtime files.
 
 ## Stable constraints

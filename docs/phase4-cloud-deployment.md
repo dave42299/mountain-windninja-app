@@ -18,14 +18,14 @@ and download the results without a developer machine.
 5. [x] Run one hour near Dillon Reservoir with cached local terrain and archived HRRR for May 21, 2026 at 12:00 UTC. Verify the local Cesium app renders arrows from the VM's 181 × 179 wind field. Remove the temporary SSH bridge.
 6. [x] Move the standalone build to `solver/Dockerfile` and make it the app's default image.
 7. [x] Stop and start `mwn-beta`. `/srv/mwn` remounted by UUID, Docker started automatically, and `mountain-windninja:4.0.0` still reported WindNinja 4.0.0 with OpenFOAM 11. The static IP stayed `35.255.59.130`.
+8. [x] Import the existing network, subnet, IAP SSH firewall, static IP, data disk, and VM into Terraform. `terraform plan` reported no changes. The VM stayed running at `35.255.59.130`.
 
 ## Current
 
-8. [ ] Import the existing GCP resources into Terraform. Verify the plan proposes no changes.
+9. [ ] Run PostgreSQL 16 on loopback with persistent data under `/srv/mwn`. Apply Alembic migrations.
 
 ## Remaining
 
-9. [ ] Run PostgreSQL 16 on loopback with persistent data under `/srv/mwn`. Apply Alembic migrations.
 10. [ ] Deploy FastAPI with supervised startup, private configuration, health checks, and logs.
 11. [ ] Replace `BackgroundTasks` with one supervised worker that claims queued forecasts in PostgreSQL. Limit Docker access to the worker.
 12. [ ] Verify queued jobs survive restarts and interrupted jobs fail clearly and can be resubmitted.
@@ -38,6 +38,7 @@ and download the results without a developer machine.
 
 ## Project-specific notes
 
+- Terraform state is local and gitignored. The VM label `goog-ops-agent-policy` is left unmanaged.
 - The VM can boot without `/srv/mwn` because the mount uses `nofail`. Require the mounted disk before starting PostgreSQL, the API, or the worker.
 - Both `fetch_dem` and WindNinja expect the same host `DATA_DIR` mounted at `/data`. Keep PostgreSQL outside that directory.
 - The OpenFOAM package URL redirected to HTTP. The solver build uses an HTTPS mirror and checks the package against the signed index.

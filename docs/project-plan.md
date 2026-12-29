@@ -82,7 +82,7 @@ mountain-windninja-app/
 │       ├── lib/             # cesium.ts (Ion init), cesium-utils.ts (shared), wind-arrows.ts (arrow geometry), utils.ts (cn)
 │       └── types/           # map.ts (SelectedLocation, SavedLocationMarker)
 ├── solver/                  # Standalone solver image
-├── infra/                   # Terraform stub
+├── infra/                   # Terraform for the existing GCP VM
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + frontend

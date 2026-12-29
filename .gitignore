@@ -177,6 +177,7 @@ data/
 .terraform/
 *.tfstate
 *.tfstate.backup
+*.tfplan
 *.tfvars
 !*.tfvars.example
 
