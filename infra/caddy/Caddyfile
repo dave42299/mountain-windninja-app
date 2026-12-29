@@ -1,0 +1,13 @@
+:80 {
+	bind 127.0.0.1
+
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+
+	handle {
+		root * /opt/mwn/frontend
+		try_files {path} /index.html
+		file_server
+	}
+}

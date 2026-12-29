@@ -15,8 +15,10 @@ This app wraps the WindNinja diagnostic wind model in a web interface that:
 - Visualizes wind fields as a 3D arrow vector field overlay (speed-colored, direction-aware) with adaptive density, plus an optional animated particle mode
 
 The local app renders forecasts, including a result produced by the solver on
-Google Compute Engine. The hosted app is still in progress. See the
-[project plan](docs/project-plan.md).
+Google Compute Engine. The VM serves the built UI through Caddy on loopback.
+Public DNS and HTTPS are still in progress. See the
+[project plan](docs/project-plan.md). Later frontend changes go out with
+`./infra/deploy-frontend.sh`.
 
 ## Project Structure
 

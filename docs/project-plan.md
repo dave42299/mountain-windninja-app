@@ -82,7 +82,7 @@ mountain-windninja-app/
 │       ├── lib/             # cesium.ts (Ion init), cesium-utils.ts (shared), wind-arrows.ts (arrow geometry), utils.ts (cn)
 │       └── types/           # map.ts (SelectedLocation, SavedLocationMarker)
 ├── solver/                  # Standalone solver image
-├── infra/                   # Terraform, systemd units, and the API deploy script for the GCP VM
+├── infra/                   # Terraform, systemd units, Caddy, and the API and frontend deploy scripts
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + worker + frontend
@@ -216,8 +216,9 @@ Full design in the plan file. Backend + frontend implemented:
 
 - **Durable jobs:** The worker cleans leftover work from an interrupted forecast
   and retries that same forecast from the start. A genuine pipeline failure
-  stays failed. A forecast interrupted more than three times is failed. Phase 4
-  Task 12 still needs the VM restart checks.
+  stays failed. A forecast interrupted more than three times is failed. Local
+  Task 12 checks confirmed that retry path. The VM still needs the same
+  interrupt and retry check.
 - **NBM weather model:** The backend enum includes NBM, but the weather service
   rejects non-HRRR requests and the frontend offers HRRR only. NBM needs a
   viable forcing archive and implementation before it can be exposed.
@@ -236,8 +237,10 @@ Full design in the plan file. Backend + frontend implemented:
 ### Phase 4: Cloud deployment and solver orchestration
 
 The GCP VM ran a real forecast and the local Cesium app rendered the result.
-PostgreSQL, FastAPI, and the forecast worker now run on the VM. The frontend
-still runs locally.
+PostgreSQL, FastAPI, the forecast worker, and Caddy now run on the VM. An empty-cache
+1-hour forecast on the VM downloaded DEM, LANDFIRE, and HRRR, ran the solver,
+and served the wind-field API. Caddy serves the built React app on VM loopback.
+The public site still needs logins, DNS, and HTTPS.
 Phase 4 ends when the private beta can run and display forecasts on one VM
 without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
 
