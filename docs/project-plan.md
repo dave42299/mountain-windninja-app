@@ -82,7 +82,7 @@ mountain-windninja-app/
 │       ├── lib/             # cesium.ts (Ion init), cesium-utils.ts (shared), wind-arrows.ts (arrow geometry), utils.ts (cn)
 │       └── types/           # map.ts (SelectedLocation, SavedLocationMarker)
 ├── solver/                  # Standalone solver image
-├── infra/                   # Terraform and the PostgreSQL systemd unit for the GCP VM
+├── infra/                   # Terraform, systemd units, and the API deploy script for the GCP VM
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + frontend
@@ -233,9 +233,9 @@ Full design in the plan file. Backend + frontend implemented:
 ### Phase 4: Cloud deployment and solver orchestration
 
 The GCP VM ran a real forecast and the local Cesium app rendered the result.
-PostgreSQL now runs on the VM. The API and frontend still run locally. Phase 4
-ends when the private beta can run and display forecasts on one VM without a
-developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
+PostgreSQL and FastAPI now run on the VM. The frontend still runs locally.
+Phase 4 ends when the private beta can run and display forecasts on one VM
+without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 
