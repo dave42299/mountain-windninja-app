@@ -1,10 +1,8 @@
 # WindNinja Forecast App -- Project Plan
 
-**Status owner:** This file is the canonical source for current completion,
-known gaps, and milestone order. Phase reports are dated design records.
-
-**Last reviewed:** November 27, 2026. The review inspected the repository and
-documentation. It did not rerun a real terrain download or WindNinja forecast.
+**December 29, 2026:** Phases 1 through 3 are complete. Phase 4 is in progress.
+This plan tracks milestones and known gaps. The [Phase 4 tracker](phase4-cloud-deployment.md)
+owns the deployment tasks and verification results.
 
 ## 1. Project Overview
 
@@ -17,7 +15,7 @@ Build a web application that lets users request high-resolution wind forecasts f
 - Displaying job progress and serving output file downloads
 - Rendering results as animated wind particles over 3D terrain in the browser
 
-The project adapts and extends the existing CLI-based workflow at [Austfi/mountain_windninja](https://github.com/Austfi/mountain_windninja).
+The [CLI workflow](https://github.com/Austfi/mountain_windninja) is a read-only reference. This repository owns the app and solver image.
 
 ---
 
@@ -31,7 +29,7 @@ The project adapts and extends the existing CLI-based workflow at [Austfi/mounta
 - **Settings:** pydantic-settings (`.env`)
 - **Terrain:** py3dep (DEM), WindNinja `fetch_dem` in Docker (LCP)
 - **Weather:** Herbie for HRRR GRIB2 download from AWS S3; xarray + rasterio for grid conversion
-- **Solver:** `docker run --rm` invoking `WindNinja_cli` against the `mountain-windninja:local` image
+- **Solver:** WindNinja 4.0.0 with OpenFOAM 11 in Docker
 
 ### Frontend
 
@@ -83,8 +81,8 @@ mountain-windninja-app/
 │       ├── hooks/           # use-forecasts, use-forecast-areas (polling + abort)
 │       ├── lib/             # cesium.ts (Ion init), cesium-utils.ts (shared), wind-arrows.ts (arrow geometry), utils.ts (cn)
 │       └── types/           # map.ts (SelectedLocation, SavedLocationMarker)
-├── solver/                  # Placeholder Dockerfile + scripts/.gitkeep
-├── infra/                   # Terraform stub (main.tf with Phase 4 comments)
+├── solver/                  # Standalone solver image
+├── infra/                   # Terraform stub
 ├── docs/                    # project goals, plan, phase design reports
 ├── docker-compose.yml       # PostgreSQL only
 ├── launch                   # Start Postgres + backend + frontend
@@ -107,7 +105,6 @@ Validated the upstream mountain_windninja workflow on macOS/ARM. Documented in `
 - Confirmed WindNinja + OpenFOAM momentum solver runs inside Docker
 - Understood output formats (KMZ, ASCII speed/direction grids)
 - Identified solver constraints (thread count vs domain size, mesh cache corruption)
-- Established the `mountain-windninja:local` Docker image as the solver target
 
 ### Phase 2 -- Backend API and services (complete)
 
@@ -137,7 +134,7 @@ Full design in `docs/phase2-backend-design.md`. Implemented:
 - **Terrain:** DEM tile cache via py3dep, LCP tile cache via Docker subprocess, CONUS bounds validation, 25% bbox padding, ORM-backed tile registry
 - **Weather:** HRRR cycle resolution (forecast vs pastcast), Herbie GRIB download, U/V → speed/direction ASCII grid conversion onto the DEM grid
 - **Solver:** Per-timestep `.cfg` generation for gridded initialization, `docker run` subprocess with retry, NINJAFOAM mesh cache cleanup on failure
-- **Storage:** Stub only (`storage.py` placeholder for Phase 4 cloud storage)
+- **Storage:** The app stores terrain, weather, and forecast files under `DATA_DIR`.
 
 **Database (PostgreSQL + Alembic):**
 
@@ -216,11 +213,6 @@ Full design in the plan file. Backend + frontend implemented:
 
 ## 5. Known Gaps and Deferred Items
 
-The local application has an implemented single-user path, but it has not been
-re-exercised during this documentation review. The following work remains:
-
-- **Cloud execution:** The frontend and backend run locally. Terraform, cloud
-  storage, the solver image, and cloud compute are still placeholders.
 - **Durable jobs:** Forecasts use FastAPI `BackgroundTasks`. An API restart
   loses active work.
 - **NBM weather model:** The backend enum includes NBM, but the weather service
@@ -238,25 +230,12 @@ re-exercised during this documentation review. The following work remains:
 
 ## 6. Remaining Phases
 
-### Phase 4 -- Cloud deployment and solver orchestration
+### Phase 4: Cloud deployment and solver orchestration
 
-**Goal:** Run the existing happy path without relying on a developer machine.
-
-- Re-run one local real forecast and record the current baseline before changing
-  execution architecture
-- Choose one cloud provider and one simple deployment path
-- Push the WindNinja Docker image to a container registry (GCR or ECR)
-- Set up cloud compute for solver jobs:
-  - **GCP path:** Cloud Run Jobs (or Compute Engine spot VMs for heavy runs)
-  - **AWS path:** AWS Batch with Fargate or EC2 spot instances
-- Set up cloud storage bucket for terrain caches, GRIB inputs, and output archives (implement `storage.py`)
-- Set up task queue (Cloud Tasks / SQS) to replace the in-process background task with a durable job queue
-- Add a callback mechanism: solver container notifies API on completion
-- Write Terraform IaC in `infra/` (currently a stub with Phase 4 comments)
-- Deploy the FastAPI backend (Cloud Run / App Runner / ECS)
-- Deploy the frontend as a static site (Cloud Storage + CDN, or Vercel/Netlify)
-- Add the minimum secrets, health checks, logs, TLS, persistence, and
-  backup/restore steps needed to operate the proof of concept
+The GCP VM ran a real forecast and the local Cesium app rendered the result.
+The API, database, and frontend still run locally. Phase 4 ends when the
+private beta can run and display forecasts on one VM without a developer
+machine. See the [deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 
@@ -276,22 +255,7 @@ re-exercised during this documentation review. The following work remains:
 
 **Goal:** Add the final identity boundary for David and Austin.
 
-- Add authentication for the two users
+- Replace shared-site access with application accounts
 - Associate forecasts and saved areas with an owner
 - Filter all list, detail, output, and deletion paths by ownership
 - Verify each user cannot read or modify the other user's data
-
----
-
-## 7. Immediate Next Steps
-
-1. **Re-establish the local baseline** -- run one real forecast through the web
-   UI and record the inputs, result, runtime, and any setup fixes.
-2. **Choose the cloud provider and deployment shape** -- select one provider,
-   one compute path, and the simplest persistent PostgreSQL option.
-3. **Implement cloud storage** -- replace the `storage.py` placeholder for
-   terrain, weather inputs, and solver output.
-4. **Replace in-process background tasks** -- serialize solver work through one
-   durable worker before adding concurrency.
-5. **Deploy the existing happy path** -- prove submission, execution, polling,
-   and visualization from the hosted application before adding Phase 5 work.

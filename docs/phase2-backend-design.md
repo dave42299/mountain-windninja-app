@@ -252,7 +252,7 @@ The terrain service is **complete and reviewed**. All design principles, invaria
 
 - **rasterio + GDAL GRIB driver for GRIB2 reading.** No additional dependencies (cfgrib/eccodes) needed; rasterio's bundled GDAL 3.12 reads GRIB2 natively. Band identification uses ``GRIB_ELEMENT`` tags (``UGRD``/``VGRD``).
 
-- **Per-timestep solver execution.** WindNinja's ``griddedInitialization`` accepts a single timestep per config file. A 12-hour forecast requires 12 solver invocations. Phase 4 will parallelize these; Phase 2 runs them sequentially.
+- **Per-timestep solver execution.** WindNinja's ``griddedInitialization`` accepts a single timestep per config file. Phase 2 runs the 12 invocations for a 12-hour forecast sequentially.
 
 - **No weather database table.** Weather grids are ephemeral per-forecast artifacts stored under ``data/weather/{forecast_id}/``. Raw GRIB2 files are cached by Herbie in ``~/data/hrrr/`` and reused across forecasts automatically.
 

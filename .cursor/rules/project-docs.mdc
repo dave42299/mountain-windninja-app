@@ -6,13 +6,14 @@ alwaysApply: false
 
 # Project documentation
 
-- `docs/project-plan.md` owns current status, milestone order, known gaps, and
-  immediate next steps.
+- `docs/project-plan.md` owns overall status, milestone order, and known gaps.
+- `docs/phase4-cloud-deployment.md` owns the ordered deployment tasks and
+  project-specific findings. Keep tutorials in chat.
 - `README.md` owns repository onboarding and a short statement of current
   capability. Link to the project plan instead of duplicating its roadmap.
 - `docs/project-goals.md` owns the intended product and may describe future
   capabilities, but must label them as goals rather than implemented behavior.
-- Phase reports are dated design records. Preserve useful decisions and
+- Phase 1 through 3 reports are dated design records. Preserve useful decisions and
   historical evidence. Correct claims that now misstate current behavior, but
   do not turn each report into another live roadmap.
 - Avoid exact test counts and other fragile documentation that tends to drift. Documentation should be written to remain as evergreen as practicable.

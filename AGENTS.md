@@ -16,13 +16,9 @@ The local single-user path is implemented:
 4. WindNinja runs in Docker for each timestep.
 5. The frontend polls status and renders the resulting wind field.
 
-Cloud storage, cloud deployment, and durable job execution are not implemented.
-`infra/main.tf`, `backend/services/storage.py`, and `solver/Dockerfile` are
-placeholders. User accounts and data ownership are the final project phase,
-after the other planned capabilities work.
-
-Use `docs/project-plan.md` for current status and milestone order. Treat the
-phase reports as dated design records.
+The GCP VM has run the solver. The hosted app and durable worker are pending.
+Use `docs/project-plan.md` for milestones and `docs/phase4-cloud-deployment.md`
+for deployment tasks and results. Phases 1 through 3 are dated design records.
 
 ## Architecture
 
@@ -45,16 +41,15 @@ phase reports as dated design records.
   grids. NBM is not implemented.
 - Wind speed is stored in metres per second inside wind-field data. Directions
   use the meteorological "from" convention at the solver boundary.
-- The upstream WindNinja image is `linux/amd64`. Local Apple Silicon runs it
-  through emulation.
+- `solver/Dockerfile` builds WindNinja 4.0.0 with OpenFOAM 11 for `linux/amd64`.
+  Local Apple Silicon runs it through emulation.
 - Real terrain tests need network access. Real solver tests need Docker and the
   WindNinja image. Both are opt-in.
 - FastAPI `BackgroundTasks` is temporary. It does not survive process restarts
   and must not be described as durable execution.
 
-The sibling `mountain_windninja` repository contains detailed solver operating
-knowledge. Check its `AGENTS.md` before changing solver image construction,
-OpenFOAM behavior, mesh caching, or historical HRRR handling.
+The sibling `mountain_windninja` repository is read-only reference material.
+Keep all app, deployment, and solver changes in `mountain-windninja-app`.
 
 ## Working style
 
