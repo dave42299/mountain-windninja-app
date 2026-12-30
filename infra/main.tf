@@ -44,6 +44,19 @@ resource "google_compute_firewall" "mwn_allow_iap_ssh" {
   }
 }
 
+resource "google_compute_firewall" "mwn_allow_http_https" {
+  name          = "mwn-allow-http-https"
+  network       = google_compute_network.mwn_beta.id
+  direction     = "INGRESS"
+  source_ranges = ["0.0.0.0/0"]
+  target_tags   = ["mwn-beta"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["80", "443"]
+  }
+}
+
 resource "google_compute_address" "mwn_beta_ip" {
   name         = "mwn-beta-ip"
   region       = "us-central1"

@@ -8,6 +8,9 @@ instance="mwn-beta"
 ssh_target="dhughes@${instance}"
 remote_stage="/tmp/mwn-frontend-deploy"
 frontend_env="${repo_root}/frontend/.env"
+public_hostname="mountainwindninja.com"
+public_www_hostname="www.mountainwindninja.com"
+public_ip="35.255.59.130"
 
 ssh_vm() {
   gcloud compute ssh "$ssh_target" \
@@ -29,6 +32,37 @@ if [ -z "$token" ] || [ "$token" = "your-cesium-ion-token" ] || [ "$token" = "pa
   echo "frontend/.env needs a Cesium ion token in VITE_CESIUM_ION_TOKEN" >&2
   exit 1
 fi
+
+if ! command -v dig >/dev/null 2>&1; then
+  echo "dig is required to check that ${public_hostname} points at ${public_ip}" >&2
+  exit 1
+fi
+
+require_hostname_ip() {
+  local hostname="$1"
+  local resolved_ips
+  local aaaa_records
+  resolved_ips="$(dig +short A "$hostname" | awk '/^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { print }' | sort -u)"
+  if [ "$resolved_ips" != "$public_ip" ]; then
+    echo "${hostname} must resolve only to ${public_ip} before public HTTPS deploy" >&2
+    if [ -n "$resolved_ips" ]; then
+      echo "current A records:" >&2
+      printf '%s\n' "$resolved_ips" >&2
+    else
+      echo "no A records found" >&2
+    fi
+    exit 1
+  fi
+  aaaa_records="$(dig +short AAAA "$hostname" | awk '/:/{ print }')"
+  if [ -n "$aaaa_records" ]; then
+    echo "${hostname} must not have AAAA records because the VM is IPv4-only" >&2
+    printf '%s\n' "$aaaa_records" >&2
+    exit 1
+  fi
+}
+
+require_hostname_ip "$public_hostname"
+require_hostname_ip "$public_www_hostname"
 
 if [ ! -d "${repo_root}/frontend/node_modules" ]; then
   echo "frontend/node_modules is missing. Run npm ci in frontend/ first." >&2
@@ -84,45 +118,62 @@ rsync -a --delete /tmp/mwn-frontend-deploy/frontend/ /opt/mwn/frontend/
 chown -R root:root /opt/mwn/frontend
 chmod -R a+rX /opt/mwn/frontend
 
+caddy validate --config /tmp/mwn-frontend-deploy/infra/Caddyfile
 install -m 644 /tmp/mwn-frontend-deploy/infra/Caddyfile /etc/caddy/Caddyfile
-caddy validate --config /etc/caddy/Caddyfile
 systemctl enable caddy
 if ! systemctl reload caddy; then
   systemctl restart caddy
 fi
 
-for attempt in $(seq 1 30); do
-  if curl -fsS http://127.0.0.1/api/health 2>/dev/null | grep -q '"status":"ok"'; then
+for attempt in $(seq 1 60); do
+  if curl -fsS --resolve mountainwindninja.com:443:127.0.0.1 https://mountainwindninja.com/api/health 2>/dev/null | grep -q '"status":"ok"' \
+    && curl -fsS --resolve www.mountainwindninja.com:443:127.0.0.1 https://www.mountainwindninja.com/api/health 2>/dev/null | grep -q '"status":"ok"'; then
     break
   fi
-  if [ "$attempt" -eq 30 ]; then
+  if [ "$attempt" -eq 60 ]; then
     systemctl status caddy --no-pager || true
-    journalctl -u caddy -n 50 --no-pager || true
+    journalctl -u caddy -n 80 --no-pager || true
     exit 1
   fi
-  sleep 1
+  sleep 2
 done
 
 rm -rf /tmp/mwn-frontend-deploy
 
-if ! ss -lnt | grep -q '127.0.0.1:80[[:space:]]'; then
-  echo "Caddy is not listening on 127.0.0.1:80" >&2
+if ! ss -lnt | grep -qE '(0\.0\.0\.0|\*|\[::\]):80[[:space:]]'; then
+  echo "Caddy is not listening publicly on port 80" >&2
   ss -lntp || true
   exit 1
 fi
-if ss -lnt | grep -q '0.0.0.0:80[[:space:]]'; then
-  echo "Caddy is listening on all interfaces" >&2
+if ! ss -lnt | grep -qE '(0\.0\.0\.0|\*|\[::\]):443[[:space:]]'; then
+  echo "Caddy is not listening publicly on port 443" >&2
   ss -lntp || true
   exit 1
 fi
 
-root_html="$(curl -fsS -H 'Host: localhost' http://127.0.0.1/)"
-dashboard_html="$(curl -fsS -H 'Host: localhost' http://127.0.0.1/dashboard)"
+http_apex="$(curl -sSI --max-time 10 http://127.0.0.1/ -H 'Host: mountainwindninja.com')"
+http_www="$(curl -sSI --max-time 10 http://127.0.0.1/ -H 'Host: www.mountainwindninja.com')"
+echo "$http_apex" | grep -q 'HTTP/1.1 308'
+echo "$http_apex" | grep -qi 'Location: https://mountainwindninja.com/'
+echo "$http_www" | grep -q 'HTTP/1.1 308'
+echo "$http_www" | grep -qi 'Location: https://www.mountainwindninja.com/'
+
+root_html="$(curl -fsS --resolve mountainwindninja.com:443:127.0.0.1 https://mountainwindninja.com/)"
+dashboard_html="$(curl -fsS --resolve mountainwindninja.com:443:127.0.0.1 https://mountainwindninja.com/dashboard)"
+www_html="$(curl -fsS --resolve www.mountainwindninja.com:443:127.0.0.1 https://www.mountainwindninja.com/)"
 echo "$root_html" | grep -q 'id="root"'
 echo "$dashboard_html" | grep -q 'id="root"'
+echo "$www_html" | grep -q 'id="root"'
 
 echo "Caddy: $(systemctl is-active caddy)"
 echo "API through Caddy:"
-curl -fsS http://127.0.0.1/api/health
+curl -fsS --resolve mountainwindninja.com:443:127.0.0.1 https://mountainwindninja.com/api/health
 echo
 EOF
+
+echo "Checking the public site"
+curl -fsS --max-time 15 "https://${public_hostname}/api/health" | grep -q '"status":"ok"'
+curl -fsS --max-time 15 "https://${public_www_hostname}/api/health" | grep -q '"status":"ok"'
+curl -sSI --max-time 15 "http://${public_hostname}/" | grep -qi "Location: https://${public_hostname}/"
+curl -sSI --max-time 15 "http://${public_www_hostname}/" | grep -qi "Location: https://${public_www_hostname}/"
+echo "Public HTTPS is up"

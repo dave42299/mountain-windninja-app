@@ -1,6 +1,6 @@
 # WindNinja Forecast App -- Project Plan
 
-**December 29, 2026:** Phases 1 through 3 are complete. Phase 4 is in progress.
+**December 30, 2026:** Phases 1 through 3 are complete. Phase 4 is in progress.
 This plan tracks milestones and known gaps. The [Phase 4 tracker](phase4-cloud-deployment.md)
 owns the deployment tasks and verification results.
 
@@ -239,10 +239,11 @@ Full design in the plan file. Backend + frontend implemented:
 The GCP VM ran a real forecast and the local Cesium app rendered the result.
 PostgreSQL, FastAPI, the forecast worker, and Caddy now run on the VM. An empty-cache
 1-hour forecast on the VM downloaded DEM, LANDFIRE, and HRRR, ran the solver,
-and served the wind-field API. Caddy serves the built React app on VM loopback.
-The public site still needs logins, DNS, and HTTPS.
-Phase 4 ends when the private beta can run and display forecasts on one VM
-without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
+and served the wind-field API. Caddy serves `https://mountainwindninja.com` and
+`https://www.mountainwindninja.com` with Let's Encrypt certificates. The public
+site loads the Cesium globe and the Step 13 wind field. Logins are deferred to
+Phase 6. Phase 4 ends when the private beta can run and display forecasts on one
+VM without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 

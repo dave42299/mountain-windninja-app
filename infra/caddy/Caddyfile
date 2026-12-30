@@ -1,6 +1,4 @@
-:80 {
-	bind 127.0.0.1
-
+mountainwindninja.com, www.mountainwindninja.com {
 	handle_path /api/* {
 		reverse_proxy 127.0.0.1:8000
 	}
