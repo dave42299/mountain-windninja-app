@@ -2,7 +2,7 @@
 
 **Updated:** December 30, 2026
 
-**Status:** In progress. The public site is at `https://mountainwindninja.com` and `https://www.mountainwindninja.com`. Logins are deferred to Phase 6.
+**Status:** In progress. The public site can submit and display forecasts. Backup and restore are still pending. Logins are deferred to Phase 6.
 
 ## Objective
 
@@ -26,12 +26,9 @@ and download the results without a developer machine.
 13. [x] Run a forecast entirely on the VM with empty caches. Verify DEM, LANDFIRE, HRRR, solver output, and the wind-field API. Elevation tiles, land-cover tiles, weather, output, and the worker Herbie cache were emptied first. Forecast `31d9d207-4cbe-420f-b465-f64b5215f1a8` then ran 1 hour of momentum near Berthoud Pass for May 21, 2026 at 12:00 UTC. The worker logged a DEM cache miss and wrote an 11 MB USGS 3DEP GeoTIFF. It logged an LCP cache miss and wrote a 1.2 MB LANDFIRE LCP with a `.prj` sidecar. Herbie downloaded HRRR `hrrr.t12z.wrfsfcf00` and wrote speed and direction grids. WindNinja 4.0.0 with `SOLVER_THREADS=2` finished in 62 seconds. `/forecasts/{id}/output` listed the velocity and angle ASCII files. `GET /forecasts/{id}/wind-field/0` returned a 151 × 149 U/V field.
 14. [x] Build the React app with the existing Cesium ion token and configure Caddy for SPA routes and `/api` prefix removal. `./infra/deploy-frontend.sh` builds on the Mac, copies `frontend/dist` to `/opt/mwn/frontend`, and reloads Caddy. Caddy 2.11.9 listens on `127.0.0.1:80`. `/dashboard` and `/forecasts/{id}` returned the React `index.html`. `/api/health` returned `{"status":"ok"}`. `/api/forecasts/` listed the Step 13 forecast, and `/api/forecasts/{id}/wind-field/0` returned the 151 × 149 field. An SSH tunnel to port 80 loaded the map, dashboard, and Step 13 wind arrows. Public ports 80 and 8000 stayed closed.
 16. [x] Point the Spaceship DNS records for `mountainwindninja.com` and `www.mountainwindninja.com` at `mwn-beta-ip`. Open HTTP and HTTPS, and verify TLS and redirects. The site stays public with no login. Apex A and the `www` CNAME both resolve to `35.255.59.130`. Caddy 2.11.9 obtained Let's Encrypt certificates for both names and listens on ports 80 and 443. HTTP requests redirect to HTTPS. `/dashboard` and `/forecasts/{id}` returned the React `index.html`. `/api/health` returned `{"status":"ok"}`. The public site loaded the Cesium globe, dashboard, and Step 13 wind arrows. A velocity ASCII download returned 151 × 149 cells. Public ports 8000 and 5432 stayed closed.
+17. [x] Submit a forecast, follow progress, inspect the rendered wind field, and download an output. Reopen the result after a restart. From `https://mountainwindninja.com`, a map click at 39.58318, -106.15140 submitted forecast `b9cb0972-268b-4103-8f43-696d58c127cd` for 1 hour of momentum HRRR starting 2026-12-30 22:00 UTC on a 10 km domain. The detail page showed Queued, Fetching Terrain, Fetching Weather, Running Solver, and Completed. The run finished in 3 minutes 16 seconds. The wind field rendered as a 151 × 150 arrow overlay. The velocity ASCII download returned those same dimensions. After a VM stop and start, the static IP stayed `35.255.59.130`, `/srv/mwn` remounted, and the same forecast page, wind field, and download were still available.
 
 ## Current
-
-17. [ ] Submit a forecast, follow progress, inspect the rendered wind field, and download an output. Reopen the result after a restart.
-
-## Remaining
 
 18. [ ] Test backup and restore of PostgreSQL and forecast files. Set cache and output retention, disk limits, and idle shutdown safeguards.
 

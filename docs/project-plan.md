@@ -240,10 +240,10 @@ The GCP VM ran a real forecast and the local Cesium app rendered the result.
 PostgreSQL, FastAPI, the forecast worker, and Caddy now run on the VM. An empty-cache
 1-hour forecast on the VM downloaded DEM, LANDFIRE, and HRRR, ran the solver,
 and served the wind-field API. Caddy serves `https://mountainwindninja.com` and
-`https://www.mountainwindninja.com` with Let's Encrypt certificates. The public
-site loads the Cesium globe and the Step 13 wind field. Logins are deferred to
-Phase 6. Phase 4 ends when the private beta can run and display forecasts on one
-VM without a developer machine. See the [deployment tracker](phase4-cloud-deployment.md).
+`https://www.mountainwindninja.com` with Let's Encrypt certificates. A forecast
+submitted from the public site completed, rendered in Cesium, and remained
+available after a VM restart. Logins are deferred to Phase 6. Phase 4 ends when
+backup and restore are verified. See the [deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 
