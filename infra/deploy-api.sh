@@ -39,6 +39,8 @@ gcloud compute scp \
   --quiet \
   "${repo_root}/infra/api/mwn-api.service" \
   "${repo_root}/infra/worker/mwn-worker.service" \
+  "${repo_root}/infra/retain/mwn-retain.service" \
+  "${repo_root}/infra/retain/mwn-retain.timer" \
   "${ssh_target}:${remote_stage}/infra/"
 
 echo "Installing packages, code, and the API and worker services"
@@ -130,8 +132,11 @@ set +a
 
 install -m 644 /tmp/mwn-api-deploy/infra/mwn-api.service /etc/systemd/system/mwn-api.service
 install -m 644 /tmp/mwn-api-deploy/infra/mwn-worker.service /etc/systemd/system/mwn-worker.service
+install -m 644 /tmp/mwn-api-deploy/infra/mwn-retain.service /etc/systemd/system/mwn-retain.service
+install -m 644 /tmp/mwn-api-deploy/infra/mwn-retain.timer /etc/systemd/system/mwn-retain.timer
 systemctl daemon-reload
 systemctl enable mwn-api mwn-worker
+systemctl enable --now mwn-retain.timer
 if ! systemctl restart mwn-api; then
   systemctl status mwn-api --no-pager || true
   journalctl -u mwn-api -n 50 --no-pager || true

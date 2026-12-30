@@ -1,8 +1,9 @@
 # WindNinja Forecast App -- Project Plan
 
-**December 30, 2026:** Phases 1 through 3 are complete. Phase 4 is in progress.
-This plan tracks milestones and known gaps. The [Phase 4 tracker](phase4-cloud-deployment.md)
-owns the deployment tasks and verification results.
+**December 30, 2026:** Phases 1 through 4 are complete except Phase 4 logins,
+which are deferred to Phase 6. This plan tracks milestones and known gaps. The
+[Phase 4 tracker](phase4-cloud-deployment.md) owns the deployment tasks and
+verification results.
 
 ## 1. Project Overview
 
@@ -242,8 +243,10 @@ PostgreSQL, FastAPI, the forecast worker, and Caddy now run on the VM. An empty-
 and served the wind-field API. Caddy serves `https://mountainwindninja.com` and
 `https://www.mountainwindninja.com` with Let's Encrypt certificates. A forecast
 submitted from the public site completed, rendered in Cesium, and remained
-available after a VM restart. Logins are deferred to Phase 6. Phase 4 ends when
-backup and restore are verified. See the [deployment tracker](phase4-cloud-deployment.md).
+available after a VM restart. Daily snapshots of the data disk restored
+PostgreSQL and the Step 17 forecast. Finished forecasts older than two days
+are deleted by a daily timer. Logins are deferred to Phase 6. See the
+[deployment tracker](phase4-cloud-deployment.md).
 
 ### Phase 5 -- Remaining forecast capabilities and operations
 

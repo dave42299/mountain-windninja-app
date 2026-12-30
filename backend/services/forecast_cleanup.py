@@ -1,4 +1,7 @@
-"""Remove leftover work from a forecast that stopped mid-pipeline."""
+"""Remove leftover work from a forecast that stopped mid-pipeline.
+
+Path deletion under the data directory is shared with forecast retention.
+"""
 
 from __future__ import annotations
 
@@ -36,13 +39,13 @@ def cleanup_interrupted_forecast(
     make_docker_files_writable(root, solver_image)
     weather_dir = root / "weather" / str(forecast_id)
     output_dir = root / "output" / str(forecast_id)
-    _remove_path(weather_dir, root, solver_image)
-    _remove_path(output_dir, root, solver_image)
+    remove_data_path(weather_dir, root, solver_image)
+    remove_data_path(output_dir, root, solver_image)
     mesh_dirs: list[Path] = []
     if elevation_file_path:
         mesh_dirs = _mesh_cache_dirs(root, elevation_file_path)
         for mesh_dir in mesh_dirs:
-            _remove_path(mesh_dir, root, solver_image)
+            remove_data_path(mesh_dir, root, solver_image)
 
     leftover_paths = [
         path
@@ -120,15 +123,25 @@ def _mesh_cache_dirs(data_dir: Path, elevation_file_path: str) -> list[Path]:
     return [entry for entry in elevation_path.parent.glob(pattern)]
 
 
-def _remove_path(path: Path, data_dir: Path, solver_image: str) -> None:
+def remove_data_path(path: Path, data_dir: Path, solver_image: str) -> None:
+    """Delete a forecast path under the data directory.
+
+    Tries a normal delete first. If Docker wrote the files as root, retries
+    the delete from inside the solver image.
+    """
     if not path.exists():
+        return
+    try:
+        path.resolve().relative_to(data_dir.resolve())
+    except ValueError:
+        logger.warning("Refusing to remove path outside data directory: %s", path)
         return
     try:
         if path.is_dir():
             shutil.rmtree(path)
         else:
             path.unlink()
-        logger.info("Removed leftover forecast path %s", path)
+        logger.info("Removed forecast path %s", path)
         return
     except OSError:
         logger.warning("Could not remove %s directly; retrying through Docker", path)
@@ -138,12 +151,7 @@ def _remove_path(path: Path, data_dir: Path, solver_image: str) -> None:
 
 def _remove_path_with_docker(path: Path, data_dir: Path, solver_image: str) -> None:
     """Delete a root-owned path that Docker created under the data directory."""
-    try:
-        relative = path.resolve().relative_to(data_dir.resolve())
-    except ValueError:
-        logger.warning("Refusing to remove path outside data directory: %s", path)
-        return
-
+    relative = path.resolve().relative_to(data_dir.resolve())
     container_path = (CONTAINER_DATA_ROOT / relative.as_posix()).as_posix()
     mount = f"{data_dir.resolve()}:{CONTAINER_DATA_ROOT}"
     try:
@@ -164,6 +172,6 @@ def _remove_path_with_docker(path: Path, data_dir: Path, solver_image: str) -> N
             text=True,
             timeout=60,
         )
-        logger.info("Removed leftover forecast path %s through Docker", path)
+        logger.info("Removed forecast path %s through Docker", path)
     except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        logger.warning("Could not remove leftover forecast path %s", path)
+        logger.warning("Could not remove forecast path %s", path)

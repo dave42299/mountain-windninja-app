@@ -72,6 +72,36 @@ resource "google_compute_disk" "mwn_beta_data" {
   zone = "us-central1-c"
 }
 
+resource "google_compute_resource_policy" "mwn_beta_data_daily" {
+  name   = "mwn-beta-data-daily"
+  region = "us-central1"
+
+  snapshot_schedule_policy {
+    schedule {
+      daily_schedule {
+        days_in_cycle = 1
+        start_time    = "08:00"
+      }
+    }
+
+    retention_policy {
+      max_retention_days    = 7
+      on_source_disk_delete = "APPLY_RETENTION_POLICY"
+    }
+
+    snapshot_properties {
+      storage_locations = ["us-central1"]
+      guest_flush       = false
+    }
+  }
+}
+
+resource "google_compute_disk_resource_policy_attachment" "mwn_beta_data_daily" {
+  name = google_compute_resource_policy.mwn_beta_data_daily.name
+  disk = google_compute_disk.mwn_beta_data.name
+  zone = "us-central1-c"
+}
+
 resource "google_compute_instance" "mwn_beta" {
   name         = "mwn-beta"
   machine_type = "e2-standard-4"

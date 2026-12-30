@@ -1,0 +1,22 @@
+[Unit]
+Description=Delete Mountain WindNinja forecasts older than two days
+Requires=mwn-postgres.service docker.service
+RequiresMountsFor=/srv/mwn
+After=mwn-postgres.service docker.service
+
+[Service]
+Type=oneshot
+User=mwn-worker
+Group=mwn
+SupplementaryGroups=docker
+UMask=0002
+WorkingDirectory=/opt/mwn/backend
+EnvironmentFile=/etc/mwn/api.env
+ExecStartPre=/usr/bin/test -f /etc/mwn/api.env
+ExecStartPre=/usr/bin/mountpoint -q /srv/mwn
+ExecStartPre=/usr/bin/test -d /srv/mwn/data
+ExecStartPre=/usr/bin/test -w /srv/mwn/data
+ExecStartPre=/usr/bin/test -x /opt/mwn/venv/bin/python
+ExecStartPre=/bin/bash -c "for i in $(seq 1 30); do (echo >/dev/tcp/127.0.0.1/5432) >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1"
+ExecStartPre=/bin/bash -c "/usr/bin/docker info >/dev/null"
+ExecStart=/opt/mwn/venv/bin/python -m services.forecast_retention

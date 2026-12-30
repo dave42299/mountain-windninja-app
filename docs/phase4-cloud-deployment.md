@@ -2,7 +2,7 @@
 
 **Updated:** December 30, 2026
 
-**Status:** In progress. The public site can submit and display forecasts. Backup and restore are still pending. Logins are deferred to Phase 6.
+**Status:** Complete except logins, which are deferred to Phase 6. Backup and restore are verified.
 
 ## Objective
 
@@ -28,9 +28,7 @@ and download the results without a developer machine.
 16. [x] Point the Spaceship DNS records for `mountainwindninja.com` and `www.mountainwindninja.com` at `mwn-beta-ip`. Open HTTP and HTTPS, and verify TLS and redirects. The site stays public with no login. Apex A and the `www` CNAME both resolve to `35.255.59.130`. Caddy 2.11.9 obtained Let's Encrypt certificates for both names and listens on ports 80 and 443. HTTP requests redirect to HTTPS. `/dashboard` and `/forecasts/{id}` returned the React `index.html`. `/api/health` returned `{"status":"ok"}`. The public site loaded the Cesium globe, dashboard, and Step 13 wind arrows. A velocity ASCII download returned 151 × 149 cells. Public ports 8000 and 5432 stayed closed.
 17. [x] Submit a forecast, follow progress, inspect the rendered wind field, and download an output. Reopen the result after a restart. From `https://mountainwindninja.com`, a map click at 39.58318, -106.15140 submitted forecast `b9cb0972-268b-4103-8f43-696d58c127cd` for 1 hour of momentum HRRR starting 2026-12-30 22:00 UTC on a 10 km domain. The detail page showed Queued, Fetching Terrain, Fetching Weather, Running Solver, and Completed. The run finished in 3 minutes 16 seconds. The wind field rendered as a 151 × 150 arrow overlay. The velocity ASCII download returned those same dimensions. After a VM stop and start, the static IP stayed `35.255.59.130`, `/srv/mwn` remounted, and the same forecast page, wind field, and download were still available.
 
-## Current
-
-18. [ ] Test backup and restore of PostgreSQL and forecast files. Set cache and output retention, disk limits, and idle shutdown safeguards.
+18. [x] Keep daily snapshots of the data disk, restore from one snapshot, and delete finished forecasts after two days. `mwn-beta-data` now has snapshot schedule `mwn-beta-data-daily`. The schedule takes one snapshot a day at 08:00 UTC, keeps snapshots for 7 days, stores them in `us-central1`, and keeps that retention if the source disk is deleted. The boot disk has no snapshot schedule. A manual snapshot `mwn-beta-data-restore-test-20261230` restored onto a temporary disk. After that disk was attached as `mwn-beta-data`, `/srv/mwn` mounted by UUID `480db494-e6d0-46f1-b316-bf32e2797637`. PostgreSQL recovered from the crash-consistent snapshot. The five forecast rows returned, including Step 17 forecast `b9cb0972-268b-4103-8f43-696d58c127cd`. The public forecast page rendered the 151 × 150 wind field, and the velocity ASCII download returned those same dimensions. The original data disk was then reattached, the site stayed healthy, and the temporary restore disk was deleted. `terraform plan` reported no changes. `/etc/mwn/postgres.env` was copied to gitignored `infra/postgres.env`. `./infra/deploy-api.sh` installed `mwn-retain.timer`, which runs daily. The first cleanup deleted 0 forecasts because all five rows were newer than two days. Step 17 output, DEM tiles, and LCP tiles stayed in place. The VM stays running. The existing $10 budget alert is the cost safeguard.
 
 ## Deferred
 
@@ -39,9 +37,11 @@ and download the results without a developer machine.
 ## Project-specific notes
 
 - Terraform state is local and gitignored. The VM label `goog-ops-agent-policy` is left unmanaged.
-- The VM can boot without `/srv/mwn` because the mount uses `nofail`. Require the mounted disk before starting PostgreSQL, the API, or the worker.
+- The VM can boot without `/srv/mwn` because the mount uses `nofail`. Require the mounted disk before starting PostgreSQL, the API, the worker, or the retain job.
 - Both `fetch_dem` and WindNinja expect the same host `DATA_DIR` mounted at `/data`. Keep PostgreSQL outside that directory.
 - PostgreSQL credentials live in `/etc/mwn/postgres.env` on the VM. That file must set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. The systemd unit is `infra/postgres/mwn-postgres.service`.
 - FastAPI settings live in `/etc/mwn/api.env`. The systemd unit is `infra/api/mwn-api.service`. The worker unit is `infra/worker/mwn-worker.service`. `./infra/deploy-api.sh` copies the backend to `/opt/mwn/backend`, applies Alembic migrations, and restarts the API and worker. After stopping the worker, deploy also stops leftover `mountain-windninja:4.0.0` containers before rewriting `/srv/mwn/data`. The API user `mwn` and the worker user `mwn-worker` share the `mwn` group, and `/srv/mwn/data` is writable by that group so both processes can read and write terrain, weather, and output files. The worker home is `/var/lib/mwn-worker`. Herbie stores GRIB files there, and the terrain download cache lives there too. The VM solver uses `SOLVER_THREADS=2` because WindNinja momentum reported `maxNumCores` 2 on this machine.
 - `./infra/deploy-frontend.sh` builds the React app with the token in `frontend/.env`, copies the build to `/opt/mwn/frontend`, and reloads Caddy. The Caddyfile is `infra/caddy/Caddyfile`. The public build keeps the existing Cesium ion token. The deploy script refuses to run until `mountainwindninja.com` and `www.mountainwindninja.com` resolve only to `35.255.59.130`.
+- Daily snapshots cover the whole data disk, including caches and forecasts that live retention has already deleted. Restore creates a new disk from a snapshot and attaches it as `mwn-beta-data`. The filesystem UUID stays the same, so fstab still mounts `/srv/mwn`. Creating a disk from one snapshot is limited to once every 10 minutes. Snapshot copies are crash-consistent because guest flush is off. PostgreSQL recovered automatically during the restore test.
+- `./infra/deploy-api.sh` also installs `mwn-retain.timer`. The daily job deletes finished forecasts older than two days, plus their weather and output directories. Saved locations, DEM tiles, and LCP tiles stay. Queued and running forecasts stay even if they are older than two days.
 - The OpenFOAM package URL redirected to HTTP. The solver build uses an HTTPS mirror and checks the package against the signed index.

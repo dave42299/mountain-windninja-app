@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily cleanup of Mountain WindNinja forecasts older than two days
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
